@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Bell,
   Calendar,
   CheckCircle2,
   Clock,
+  Lock,
   MapPin,
   Plus,
   QrCode,
@@ -13,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { DEMO_DATES, TIME_SLOTS } from '../../../data/seedData';
-import type { Reserva } from '../../../types/tennis';
+import type { EsperaCancha, PaymentMethod, Reserva } from '../../../types/tennis';
 import { formatHour12, isSlotAvailable } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
 import { DemoQRCode, PlayerAvatar } from '../../VisualAssets';
@@ -35,13 +37,39 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
   onExploreCourts,
   onPublishOpenMatch,
 }) => {
-  const { state, currentUser, cancelReservation, rescheduleReservation } = useApp();
+  const {
+    state,
+    currentUser,
+    isModuleEnabled,
+    cancelReservation,
+    rescheduleReservation,
+    confirmTemporaryReservation,
+    cancelWaitlistEntry,
+    claimWaitlistSlot,
+  } = useApp();
   const [tab, setTab] = useState<'proximas' | 'anteriores' | 'canceladas'>('proximas');
   const [expandedId, setExpandedId] = useState<string | null>(initialReservaId || null);
   const [rescheduleTarget, setRescheduleTarget] = useState<Reserva | null>(null);
   const [newDate, setNewDate] = useState(DEMO_DATES[1].iso);
   const [newTime, setNewTime] = useState('09:00');
   const [rescheduleError, setRescheduleError] = useState('');
+  const [claimTarget, setClaimTarget] = useState<EsperaCancha | null>(null);
+  const [claimCanchaId, setClaimCanchaId] = useState('');
+  const [claimHora, setClaimHora] = useState('18:00');
+  const [claimMetodo, setClaimMetodo] = useState<PaymentMethod>('Yappy');
+  const [claimError, setClaimError] = useState('');
+
+  const myWaitlist = useMemo(
+    () =>
+      isModuleEnabled('lista_espera')
+        ? state.esperasCancha.filter(
+            (e) =>
+              e.usuarioId === currentUser.id &&
+              (e.estado === 'Activa' || e.estado === 'Turno disponible')
+          )
+        : [],
+    [state.esperasCancha, currentUser.id, isModuleEnabled]
+  );
 
   const myReservas = useMemo(() => {
     return state.reservas.filter((r) => r.usuarioId === currentUser.id);
@@ -118,6 +146,63 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
       </HeaderBar>
 
       <div className="flex-1 p-4 space-y-3">
+        {tab === 'proximas' && myWaitlist.length > 0 && (
+          <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-[#ACD638] space-y-2">
+            <h2 className="text-xs font-extrabold text-[#1E2B45] flex items-center gap-1.5">
+              <Bell className="w-4 h-4 text-[#5E8210]" />
+              Mi lista de espera ({myWaitlist.length})
+            </h2>
+            {myWaitlist.map((w) => {
+              const sede = state.sedes.find((s) => s.id === w.sedeId);
+              const released = w.estado === 'Turno disponible';
+              return (
+                <div
+                  key={w.id}
+                  className={`rounded-xl p-2.5 text-xs flex items-center justify-between gap-2 ${
+                    released ? 'bg-[#ECFCCB]' : 'bg-[#F4F6F9]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <span className="font-extrabold text-[#1E2B45] block truncate">
+                      {sede?.nombre} · {w.fecha}
+                    </span>
+                    <span className="text-[11px] text-slate-600 tabular-nums">
+                      {formatHour12(w.horaDesde)} – {formatHour12(w.horaHasta)} · {w.estado}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {released && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClaimTarget(w);
+                          const fallbackCourt =
+                            w.canchaId ||
+                            state.canchas.find((c) => c.sedeId === w.sedeId)?.id ||
+                            '';
+                          setClaimCanchaId(fallbackCourt);
+                          setClaimHora(w.horaDesde);
+                          setClaimError('');
+                        }}
+                        className="rounded-lg bg-[#B6E22E] px-2.5 py-1.5 text-[11px] font-extrabold text-[#16223B] cursor-pointer"
+                      >
+                        Reclamar
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => cancelWaitlistEntry(w.id)}
+                      className="rounded-lg bg-white border border-slate-200 px-2 py-1.5 text-[11px] font-bold text-slate-600 cursor-pointer"
+                    >
+                      Salir
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {filtered.length === 0 ? (
           <div className="rounded-2xl bg-white p-8 text-center shadow-sm border border-slate-100">
             <Calendar className="w-9 h-9 text-slate-300 mx-auto" />
@@ -193,6 +278,27 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                     <QrCode className="w-3.5 h-3.5" />
                     {isExpanded ? 'Ocultar QR' : 'Comprobante y QR'}
                   </button>
+
+                  {res.estado === 'Temporal' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => confirmTemporaryReservation(res.id, res.metodoPago)}
+                        className="rounded-xl bg-[#B6E22E] hover:bg-[#ACD638] px-3 py-2 text-xs font-extrabold text-[#16223B] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        Confirmar pago (Hold temporal)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => cancelReservation(res.id)}
+                        className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        Liberar hold
+                      </button>
+                    </>
+                  )}
 
                   {res.estado === 'Confirmada' && (
                     <>
@@ -358,6 +464,90 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                 className="flex-1 rounded-xl bg-[#B6E22E] py-2.5 text-xs font-extrabold text-[#16223B] cursor-pointer"
               >
                 Confirmar cambio
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Claim Waitlist Slot Modal */}
+      {claimTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <div className="w-full max-w-[380px] rounded-3xl bg-white p-5 shadow-2xl space-y-3">
+            <h3 className="text-base font-extrabold text-[#1E2B45]">
+              Reclamar cupo liberado
+            </h3>
+            <p className="text-xs text-slate-500">
+              Reserva manual con pago simulado obligatorio antes de confirmar.
+            </p>
+            <div>
+              <label className="block text-xs font-bold mb-1">Cancha</label>
+              <select
+                value={claimCanchaId}
+                onChange={(e) => setClaimCanchaId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
+              >
+                {state.canchas
+                  .filter((c) => c.sedeId === claimTarget.sedeId)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre} (B/. {c.precioHora}/h)
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold mb-1">Hora</label>
+                <select
+                  value={claimHora}
+                  onChange={(e) => setClaimHora(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
+                >
+                  {TIME_SLOTS.map((t) => (
+                    <option key={t} value={t}>
+                      {formatHour12(t)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Pago</label>
+                <select
+                  value={claimMetodo}
+                  onChange={(e) => setClaimMetodo(e.target.value as PaymentMethod)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="Yappy">Yappy</option>
+                  <option value="Tarjeta">Tarjeta</option>
+                </select>
+              </div>
+            </div>
+            {claimError && <p className="text-xs font-bold text-rose-600">{claimError}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setClaimTarget(null)}
+                className="flex-1 rounded-xl bg-slate-100 py-2.5 text-xs font-bold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const res = claimWaitlistSlot(
+                    claimTarget.id,
+                    claimCanchaId,
+                    claimHora,
+                    60,
+                    claimMetodo
+                  );
+                  if (!res.ok) setClaimError(res.error || 'No disponible');
+                  else setClaimTarget(null);
+                }}
+                className="flex-1 rounded-xl bg-[#B6E22E] py-2.5 text-xs font-extrabold text-[#16223B]"
+              >
+                Pagar y reservar
               </button>
             </div>
           </div>

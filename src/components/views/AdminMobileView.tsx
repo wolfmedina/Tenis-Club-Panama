@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  Bell,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -64,6 +65,7 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
     state,
     currentUser,
     activeSede,
+    isModuleEnabled,
     switchSede,
     switchRole,
     toggleCourtStatus,
@@ -77,6 +79,11 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
     suspendByRain,
     sendAdminNotification,
     createInstructorClass,
+    createTournament,
+    generateDrawForTournament,
+    returnClubRental,
+    moderateFeedPost,
+    moderateMarketplaceAd,
     resetDemoData,
     logout,
     showToast,
@@ -84,6 +91,9 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
 
   const [showSedeMenu, setShowSedeMenu] = useState(false);
   const [selectedDate, setSelectedDate] = useState(DEMO_DATES[0].iso);
+  const [canchaSubTab, setCanchaSubTab] = useState<'canchas' | 'torneos' | 'tienda' | 'moderacion'>('canchas');
+  const [newTorneoNombre, setNewTorneoNombre] = useState('Copa Relámpago Sede');
+  const [newTorneoCupo, setNewTorneoCupo] = useState(8);
 
   // Modals
   const [showManualBooking, setShowManualBooking] = useState(false);
@@ -721,71 +731,305 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
                 </div>
               );
             })}
+
+            {isModuleEnabled('lista_espera', activeSede.id) && (
+              <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2">
+                <h3 className="text-xs font-extrabold text-[#1E2B45] flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5 text-[#5E8210]" />
+                  Lista de espera · {activeSede.nombre}
+                </h3>
+                {state.esperasCancha.filter((e) => e.sedeId === activeSede.id).length === 0 ? (
+                  <p className="text-xs text-slate-400">Sin solicitudes activas en lista de espera.</p>
+                ) : (
+                  state.esperasCancha
+                    .filter((e) => e.sedeId === activeSede.id)
+                    .map((e) => {
+                      const usr = state.usuarios.find((u) => u.id === e.usuarioId);
+                      return (
+                        <div key={e.id} className="rounded-xl bg-[#F4F6F9] px-3 py-2 text-xs flex justify-between">
+                          <div>
+                            <span className="font-bold text-[#1E2B45] block">
+                              {usr?.nombre || e.usuarioId} · {e.fecha}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              {formatHour12(e.horaDesde)}–{formatHour12(e.horaHasta)}
+                            </span>
+                          </div>
+                          <span className="font-extrabold text-[#5E8210]">{e.estado}</span>
+                        </div>
+                      );
+                    })
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {activeTab === 'canchas' && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-extrabold text-[#1E2B45]">
-                Canchas y tarifas · {activeSede.nombre}
-              </h2>
-              <span className="rounded-lg bg-[#273758]/10 px-2 py-0.5 text-[10px] font-bold text-[#273758]">
-                {activeSede.tipo}
-              </span>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {(
+                [
+                  { id: 'canchas', label: 'Canchas y tarifas', enabled: true },
+                  { id: 'torneos', label: 'Torneos / Ligas', enabled: isModuleEnabled('torneos', activeSede.id) || isModuleEnabled('ligas', activeSede.id) },
+                  { id: 'tienda', label: 'Tienda / Alquiler / Café', enabled: isModuleEnabled('marketplace', activeSede.id) || isModuleEnabled('servicios_club', activeSede.id) },
+                  { id: 'moderacion', label: 'Moderación', enabled: isModuleEnabled('comunidad_plus', activeSede.id) || isModuleEnabled('marketplace', activeSede.id) },
+                ] as const
+              )
+                .filter((t) => t.enabled)
+                .map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setCanchaSubTab(t.id)}
+                    className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer ${
+                      canchaSubTab === t.id
+                        ? 'bg-[#273758] text-white'
+                        : 'bg-white text-[#1E2B45]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
             </div>
-            {sedeCanchas.map((c) => {
-              const isAvail = c.estado === 'Disponible';
-              const rulesCount = c.tarifasPersonalizadas?.length || 0;
-              return (
-                <div key={c.id} className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-extrabold text-[#1E2B45]">{c.nombre}</h3>
-                      <p className="text-xs text-slate-500">
-                        {c.superficie} · {c.iluminacion ? 'LED' : 'Sin LED'} · Base{' '}
-                        <strong className="text-[#1E2B45]">B/. {c.precioHora.toFixed(2)}/h</strong>
-                        {c.precioNocturno !== undefined && (
-                          <> · Noct. <strong className="text-[#1E2B45]">B/. {c.precioNocturno.toFixed(2)}/h</strong></>
-                        )}
-                      </p>
-                      {(c.preciosPorDuracion || rulesCount > 0) && (
-                        <p className="text-[11px] font-semibold text-[#5E8210] mt-0.5">
-                          {c.preciosPorDuracion
-                            ? `Duración: ${Object.entries(c.preciosPorDuracion)
-                                .map(([d, v]) => `${d}m B/.${Number(v).toFixed(2)}`)
-                                .join(' · ')}`
-                            : ''}
-                          {c.preciosPorDuracion && rulesCount > 0 ? ' · ' : ''}
-                          {rulesCount > 0 ? `${rulesCount} regla(s) por día/horario` : ''}
-                        </p>
-                      )}
-                      {c.motivoBloqueo && (
-                        <p className="text-[11px] text-rose-600 mt-0.5">{c.motivoBloqueo}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openTarifaEditor(c)}
-                      className="flex-1 rounded-xl border border-[#273758]/20 bg-[#F4F6F9] hover:bg-slate-200 px-3 py-2 text-xs font-extrabold text-[#273758] cursor-pointer"
-                    >
-                      Configurar tarifas
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleCourtStatus(c.id)}
-                      className={`rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer ${
-                        isAvail ? 'bg-[#B6E22E] text-[#16223B]' : 'bg-[#273758] text-white'
-                      }`}
-                    >
-                      {isAvail ? 'Bloquear' : 'Habilitar'}
-                    </button>
-                  </div>
+
+            {canchaSubTab === 'canchas' && (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-extrabold text-[#1E2B45]">
+                    Canchas y tarifas · {activeSede.nombre}
+                  </h2>
+                  <span className="rounded-lg bg-[#273758]/10 px-2 py-0.5 text-[10px] font-bold text-[#273758]">
+                    {activeSede.tipo}
+                  </span>
                 </div>
-              );
-            })}
+                {sedeCanchas.map((c) => {
+                  const isAvail = c.estado === 'Disponible';
+                  const rulesCount = c.tarifasPersonalizadas?.length || 0;
+                  return (
+                    <div key={c.id} className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-extrabold text-[#1E2B45]">{c.nombre}</h3>
+                          <p className="text-xs text-slate-500">
+                            {c.superficie} · {c.iluminacion ? 'LED' : 'Sin LED'} · Base{' '}
+                            <strong className="text-[#1E2B45]">B/. {c.precioHora.toFixed(2)}/h</strong>
+                            {c.precioNocturno !== undefined && (
+                              <> · Noct. <strong className="text-[#1E2B45]">B/. {c.precioNocturno.toFixed(2)}/h</strong></>
+                            )}
+                          </p>
+                          {(c.preciosPorDuracion || rulesCount > 0) && (
+                            <p className="text-[11px] font-semibold text-[#5E8210] mt-0.5">
+                              {c.preciosPorDuracion
+                                ? `Duración: ${Object.entries(c.preciosPorDuracion)
+                                    .map(([d, v]) => `${d}m B/.${Number(v).toFixed(2)}`)
+                                    .join(' · ')}`
+                                : ''}
+                              {c.preciosPorDuracion && rulesCount > 0 ? ' · ' : ''}
+                              {rulesCount > 0 ? `${rulesCount} regla(s) por día/horario` : ''}
+                            </p>
+                          )}
+                          {c.motivoBloqueo && (
+                            <p className="text-[11px] text-rose-600 mt-0.5">{c.motivoBloqueo}</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openTarifaEditor(c)}
+                          className="flex-1 rounded-xl border border-[#273758]/20 bg-[#F4F6F9] hover:bg-slate-200 px-3 py-2 text-xs font-extrabold text-[#273758] cursor-pointer"
+                        >
+                          Configurar tarifas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleCourtStatus(c.id)}
+                          className={`rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer ${
+                            isAvail ? 'bg-[#B6E22E] text-[#16223B]' : 'bg-[#273758] text-white'
+                          }`}
+                        >
+                          {isAvail ? 'Bloquear' : 'Habilitar'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+
+            {canchaSubTab === 'torneos' && (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2">
+                  <h3 className="text-xs font-extrabold text-[#1E2B45]">Crear torneo rápido en sede</h3>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newTorneoNombre}
+                      onChange={(e) => setNewTorneoNombre(e.target.value)}
+                      className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                    />
+                    <select
+                      value={newTorneoCupo}
+                      onChange={(e) => setNewTorneoCupo(Number(e.target.value))}
+                      className="rounded-xl border border-slate-200 px-2 py-1.5 text-xs font-bold"
+                    >
+                      <option value={8}>8 jug.</option>
+                      <option value={16}>16 jug.</option>
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      createTournament({
+                        sedeId: activeSede.id,
+                        nombre: newTorneoNombre,
+                        categoria: 'Amateur',
+                        modalidad: 'Individual',
+                        formato: 'Eliminación directa',
+                        fechaInicio: selectedDate,
+                        cupoMax: newTorneoCupo,
+                        tarifaDemo: 25,
+                        reglas: 'Mejor de 3 sets con super tie-break',
+                      })
+                    }
+                    className="w-full rounded-xl bg-[#B6E22E] py-2 text-xs font-extrabold text-[#16223B] cursor-pointer"
+                  >
+                    Crear torneo
+                  </button>
+                </div>
+
+                {state.torneos.map((t) => (
+                  <div key={t.id} className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <span className="font-extrabold text-[#1E2B45] block">{t.nombre}</span>
+                      <span className="text-[11px] text-slate-500">
+                        {t.inscritosIds.length}/{t.cupoMax} inscritos · {t.estado}
+                      </span>
+                    </div>
+                    {t.partidos.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => generateDrawForTournament(t.id)}
+                        className="rounded-xl bg-[#273758] px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                      >
+                        Generar cuadro
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {canchaSubTab === 'tienda' && (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2">
+                  <h3 className="text-xs font-extrabold text-[#1E2B45]">
+                    Alquileres activos · {activeSede.nombre}
+                  </h3>
+                  {state.reservasAlquiler.filter((r) => r.sedeId === activeSede.id).length === 0 ? (
+                    <p className="text-xs text-slate-400">Sin alquileres registrados hoy.</p>
+                  ) : (
+                    state.reservasAlquiler
+                      .filter((r) => r.sedeId === activeSede.id)
+                      .map((r) => {
+                        const rec = state.recursosAlquiler.find((x) => x.id === r.recursoId);
+                        return (
+                          <div key={r.id} className="rounded-xl bg-[#F4F6F9] p-2.5 text-xs flex items-center justify-between">
+                            <div>
+                              <span className="font-bold text-[#1E2B45] block">
+                                {rec?.nombre} x{r.cantidad}
+                              </span>
+                              <span className="text-[11px] text-slate-500">
+                                {r.fecha} {formatHour12(r.horaInicio)} · {r.estado}
+                              </span>
+                            </div>
+                            {r.estado !== 'Devuelto' && (
+                              <button
+                                type="button"
+                                onClick={() => returnClubRental(r.id)}
+                                className="rounded-lg bg-[#B6E22E] px-2.5 py-1 font-extrabold text-[#16223B] cursor-pointer"
+                              >
+                                Devolución
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
+                  )}
+                </div>
+
+                <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2">
+                  <h3 className="text-xs font-extrabold text-[#1E2B45]">
+                    Pedidos Tienda y Cafetería ({state.pedidosTienda.length + state.pedidosCafeteria.length})
+                  </h3>
+                  {state.pedidosTienda.slice(0, 3).map((p) => (
+                    <div key={p.id} className="text-xs flex justify-between bg-[#F4F6F9] rounded-xl px-3 py-2">
+                      <span className="font-bold text-[#1E2B45]">#{p.id.slice(0, 8)} (Tienda)</span>
+                      <span className="font-extrabold text-[#273758] tabular-nums">B/. {p.total.toFixed(2)}</span>
+                    </div>
+                  ))}
+                  {state.pedidosCafeteria.slice(0, 3).map((p) => (
+                    <div key={p.id} className="text-xs flex justify-between bg-[#F4F6F9] rounded-xl px-3 py-2">
+                      <span className="font-bold text-[#1E2B45]">#{p.id.slice(0, 8)} (Café)</span>
+                      <span className="font-extrabold text-[#273758] tabular-nums">B/. {p.total.toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {canchaSubTab === 'moderacion' && (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2">
+                  <h3 className="text-xs font-extrabold text-[#1E2B45]">Moderación · Muro y Marketplace</h3>
+                  {state.publicacionesFeed
+                    .filter((p) => p.reportadaPorIds.length > 0 || p.ocultaPorModeracion)
+                    .map((p) => (
+                      <div key={p.id} className="rounded-xl bg-[#F4F6F9] p-2.5 text-xs space-y-1.5">
+                        <p className="font-semibold text-[#1E2B45]">{p.texto}</p>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => moderateFeedPost(p.id, !p.ocultaPorModeracion)}
+                            className="rounded-lg bg-[#273758] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                          >
+                            {p.ocultaPorModeracion ? 'Restaurar' : 'Ocultar'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  {state.anunciosMarketplace
+                    .filter((a) => a.reportadoPorIds.length > 0 || a.estadoPublicacion === 'Moderado')
+                    .map((a) => (
+                      <div key={a.id} className="rounded-xl bg-[#F4F6F9] p-2.5 text-xs flex justify-between items-center">
+                        <div>
+                          <span className="font-bold text-[#1E2B45] block">{a.titulo}</span>
+                          <span className="text-[11px] text-rose-600">{a.estadoPublicacion}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moderateMarketplaceAd(
+                              a.id,
+                              a.estadoPublicacion === 'Moderado' ? 'Activo' : 'Moderado'
+                            )
+                          }
+                          className="rounded-lg bg-[#B6E22E] px-2.5 py-1 text-[11px] font-extrabold text-[#16223B] cursor-pointer"
+                        >
+                          {a.estadoPublicacion === 'Moderado' ? 'Reactivar' : 'Moderado'}
+                        </button>
+                      </div>
+                    ))}
+                  {state.publicacionesFeed.every((p) => p.reportadaPorIds.length === 0 && !p.ocultaPorModeracion) &&
+                    state.anunciosMarketplace.every(
+                      (a) => a.reportadoPorIds.length === 0 && a.estadoPublicacion !== 'Moderado'
+                    ) && (
+                      <p className="text-xs text-slate-400">No hay reportes pendientes de moderación.</p>
+                    )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -865,6 +1109,27 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
                   ))}
               </div>
             </div>
+
+            {isModuleEnabled('membresias', activeSede.id) && (
+              <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2">
+                <h3 className="text-xs font-extrabold text-[#1E2B45] uppercase tracking-wide">
+                  Bonos de clases activos ({state.bonosClase.length})
+                </h3>
+                {state.bonosClase.map((b) => {
+                  const alumno = state.usuarios.find((u) => u.id === b.usuarioId);
+                  return (
+                    <div key={b.id} className="rounded-xl bg-[#F9FAFB] px-3 py-2 text-xs flex justify-between">
+                      <span className="font-bold text-[#1E2B45]">
+                        {alumno?.nombre || b.usuarioId} · {b.paquete}
+                      </span>
+                      <span className="font-extrabold text-[#5E8210] tabular-nums">
+                        {b.sesionesTotales - b.sesionesUsadas}/{b.sesionesTotales}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

@@ -5,20 +5,28 @@ import {
   calculateBookingTotals,
   calculateEloDelta,
   computeAdminMetrics,
+  findMatchingWaitlistEntries,
+  generateAgendaICS,
   isInstructorAvailable,
+  isModuleEnabledForSede,
   isSlotAvailable,
   joinConvocatoriaLogic,
   validateCourtRates,
+  validateModuleToggle,
   votePlanificacionLogic,
 } from './tennisLogic';
+import { ALL_MODULE_IDS, buildModulesForPlan } from '../data/seedData';
 import type {
   Cancha,
   ClaseProgramada,
   Convocatoria,
+  EsperaCancha,
   Instructor,
+  Organizacion,
   PartidoResultado,
   PlanificacionGrupo,
   Reserva,
+  Sede,
   Usuario,
 } from '../types/tennis';
 
@@ -292,12 +300,12 @@ test('P4: class booking blocks both court and instructor simultaneously', () => 
   );
 });
 
-test('P5: competitive Elo applies strictly once on confirmed result; disputed & friendly ignored', () => {
+test('A01 & A09: competitive Elo applies strictly once; external/unverified/disputed/friendly never adjust Elo', () => {
   const users: Usuario[] = [
     {
       id: 'u1',
-      nombre: 'Carlos',
-      email: 'c@tcp.pa',
+      nombre: 'Julio',
+      email: 'j@tcp.pa',
       telefono: '6000',
       rol: 'jugador',
       provincia: 'Panamá',
@@ -354,6 +362,17 @@ test('P5: competitive Elo applies strictly once on confirmed result; disputed & 
   assert.equal(resDisputed.applied, false);
   assert.equal(resDisputed.updatedUsuarios[0].elo.Amateur, 1500);
 
+  // External / unverified match never alters Elo even if marked Competitivo + Confirmado
+  const externalUnverified: PartidoResultado = {
+    ...disputed,
+    id: 'm_ext',
+    estado: 'Confirmado',
+    esExternoNoVerificado: true,
+  };
+  const resExternal = applyConfirmedMatchResult(users, externalUnverified);
+  assert.equal(resExternal.applied, false);
+  assert.equal(resExternal.updatedUsuarios[0].elo.Amateur, 1500);
+
   const confirmed: PartidoResultado = { ...disputed, estado: 'Confirmado' };
   const firstApply = applyConfirmedMatchResult(users, confirmed);
   assert.equal(firstApply.applied, true);
@@ -362,7 +381,7 @@ test('P5: competitive Elo applies strictly once on confirmed result; disputed & 
   assert.equal(firstApply.updatedUsuarios[0].ganados, 1);
   assert.equal(firstApply.updatedUsuarios[1].perdidos, 1);
 
-  // Second call must NOT double-apply
+  // A09: Second call must NOT double-apply (strictly idempotent)
   const secondApply = applyConfirmedMatchResult(firstApply.updatedUsuarios, firstApply.updatedPartido);
   assert.equal(secondApply.applied, false);
   assert.equal(secondApply.updatedUsuarios[0].elo.Amateur, firstApply.updatedUsuarios[0].elo.Amateur);
@@ -417,3 +436,124 @@ test('P6: admin metrics isolate by sede', () => {
   assert.equal(m1.ingresosHoy, 25);
   assert.equal(m1.reservasHoy, 1);
 });
+
+test('A02: waitlist matches released court slot within time window and generates .ics agenda export', () => {
+  const esperas: EsperaCancha[] = [
+    {
+      id: 'esp_1',
+      sedeId: 's1',
+      canchaId: 'c1',
+      fecha: '2026-11-28',
+      horaDesde: '18:00',
+      horaHasta: '20:00',
+      usuarioId: 'u1',
+      estado: 'Activa',
+      creadaEn: '2026-11-26',
+    },
+    {
+      id: 'esp_2',
+      sedeId: 's1',
+      fecha: '2026-11-28',
+      horaDesde: '07:00',
+      horaHasta: '09:00',
+      usuarioId: 'u2',
+      estado: 'Activa',
+      creadaEn: '2026-11-26',
+    },
+    {
+      id: 'esp_3',
+      sedeId: 's1',
+      fecha: '2026-11-28',
+      horaDesde: '18:00',
+      horaHasta: '21:00',
+      usuarioId: 'u3',
+      estado: 'Cancelada',
+      creadaEn: '2026-11-26',
+    },
+  ];
+
+  const matched = findMatchingWaitlistEntries(esperas, 's1', 'c1', '2026-11-28', '19:30');
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].id, 'esp_1');
+
+  const ics = generateAgendaICS([
+    {
+      id: 'ev1',
+      titulo: 'Partido en Cancha 1',
+      fecha: '2026-11-28',
+      horaInicio: '19:30',
+      duracionMin: 90,
+      ubicacion: 'Tenis Club Panamá',
+    },
+  ]);
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  assert.match(ics, /DTSTART;TZID=America\/Panama:20261128T193000/);
+  assert.match(ics, /DTEND;TZID=America\/Panama:20261128T210000/);
+});
+
+test('A10: modular Essential vs Plus toggles enforce dependencies and fail closed per sede', () => {
+  const essentialMods = buildModulesForPlan('essential');
+  assert.equal(essentialMods.mi_club, true);
+  assert.equal(essentialMods.torneos, false);
+  assert.equal(essentialMods.tennis_coach, false);
+
+  // Enabling analitica automatically enables its dependencies (partidos_ranking, mi_club)
+  const modStartingOff = Object.fromEntries(ALL_MODULE_IDS.map((m) => [m, false])) as Record<
+    (typeof ALL_MODULE_IDS)[number],
+    boolean
+  >;
+  const enableAnalitica = validateModuleToggle(modStartingOff, 'analitica', true);
+  assert.equal(enableAnalitica.nextModules.analitica, true);
+  assert.equal(enableAnalitica.nextModules.partidos_ranking, true);
+  assert.equal(enableAnalitica.nextModules.mi_club, true);
+  assert.ok(enableAnalitica.cascadeEnabled.includes('mi_club'));
+
+  // mi_club is protected Essential core and cannot be hidden by optional switches
+  const plusMods = buildModulesForPlan('plus');
+  const attemptDisableMiClub = validateModuleToggle(plusMods, 'mi_club', false);
+  assert.equal(attemptDisableMiClub.nextModules.mi_club, true);
+  assert.equal(attemptDisableMiClub.cascadeDisabled.length, 0);
+
+  // Disabling optional Plus modules or other modules cascades cleanly without hiding mi_club
+  const disablePartidos = validateModuleToggle(plusMods, 'partidos_ranking', false);
+  assert.equal(disablePartidos.nextModules.partidos_ranking, false);
+  assert.equal(disablePartidos.nextModules.torneos, false);
+  assert.equal(disablePartidos.nextModules.retos, false);
+  assert.equal(disablePartidos.nextModules.mi_club, true);
+  assert.ok(disablePartidos.cascadeDisabled.includes('torneos'));
+
+  const org: Organizacion = {
+    id: 'org_test',
+    nombre: 'Club Test',
+    tipo: 'Privada',
+    provincia: 'Panamá',
+    activa: true,
+    planComercial: 'Básico',
+    comisionPct: 5,
+    planEdicion: 'essential',
+    modulosHabilitados: essentialMods,
+  };
+  const sede: Sede = {
+    id: 'sede_test',
+    organizacionId: 'org_test',
+    nombre: 'Sede Test',
+    tipo: 'Privada',
+    provincia: 'Panamá',
+    distrito: 'Panamá',
+    direccion: 'Calle 50',
+    rating: 4.8,
+    resenasCount: 10,
+    amenidades: [],
+    reglamento: '',
+    horarioApertura: '06:00',
+    horarioCierre: '22:00',
+    politicaCancelacionHoras: 12,
+    imagenVariant: 'night-club',
+    activa: true,
+  };
+
+  assert.equal(isModuleEnabledForSede({ sedes: [sede], organizaciones: [org] }, 'sede_test', 'mi_club'), true);
+  assert.equal(isModuleEnabledForSede({ sedes: [sede], organizaciones: [org] }, 'sede_test', 'torneos'), false);
+  assert.equal(isModuleEnabledForSede({ sedes: [sede], organizaciones: [org] }, 'missing_sede', 'mi_club'), false);
+});
+

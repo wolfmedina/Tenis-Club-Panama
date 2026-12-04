@@ -12,10 +12,12 @@ import {
   Users,
   AlertCircle,
   Share2,
+  Wallet,
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { DEMO_DATES } from '../../../data/seedData';
 import type { Modality, PaymentMethod, Reserva } from '../../../types/tennis';
+import { computeWalletBalance, getActiveMembershipForUser } from '../../../utils/plusLogic';
 import { calculateBookingTotals, formatHour12, minutesToTime, timeToMinutes } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
 import { CourtScene, DemoQRCode, PlayerAvatar } from '../../VisualAssets';
@@ -46,11 +48,18 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
   onDoneToBookings,
   onPublishOpenMatch,
 }) => {
-  const { state, currentUser, createReservation, showToast } = useApp();
+  const { state, currentUser, isModuleEnabled, createReservation, showToast } = useApp();
   const sede = state.sedes.find((s) => s.id === selection.sedeId)!;
   const cancha = state.canchas.find((c) => c.id === selection.canchaId)!;
 
-  const totals = calculateBookingTotals(
+  const activeMembership = isModuleEnabled('membresias', sede.id)
+    ? getActiveMembershipForUser(state, currentUser.id)
+    : null;
+  const discountPct = activeMembership?.plan?.descuentoReservaPct || 0;
+  const walletBalance = computeWalletBalance(state.movimientosCredito, currentUser.id);
+  const walletEnabled = isModuleEnabled('monedero', sede.id);
+
+  const rawTotals = calculateBookingTotals(
     cancha,
     selection.horaInicio,
     selection.duracionMin,
@@ -58,6 +67,18 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
     false,
     selection.fecha
   );
+  const descuentoMembresia = Number(((rawTotals.precioCancha * discountPct) / 100).toFixed(2));
+  const precioCanchaFinal = Number(Math.max(0.5, rawTotals.precioCancha - descuentoMembresia).toFixed(2));
+  const cargoFinal = Number(((precioCanchaFinal * state.serviceFeePct) / 100).toFixed(2));
+  const totalFinal = Number((precioCanchaFinal + cargoFinal).toFixed(2));
+
+  const totals = {
+    ...rawTotals,
+    descuentoMembresia,
+    precioCanchaFinal,
+    cargoFinal,
+    totalFinal,
+  };
 
   const [metodo, setMetodo] = useState<PaymentMethod>('Tarjeta');
   const [simulateFailure, setSimulateFailure] = useState(false);
@@ -74,7 +95,7 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
   const dateLabel =
     DEMO_DATES.find((d) => d.iso === selection.fecha)?.label || selection.fecha;
 
-  const handleConfirmPayment = () => {
+  const handleConfirmPayment = (holdTemporary = false) => {
     setErrorMsg('');
     const participants = playersText
       .split(',')
@@ -90,7 +111,8 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
       modalidad: selection.modalidad,
       participantes: participants,
       metodoPago: metodo,
-      simulateFailure,
+      simulateFailure: holdTemporary ? false : simulateFailure,
+      holdTemporary,
     });
 
     if (!res.ok || !res.reserva) {
@@ -100,7 +122,11 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
     }
 
     setConfirmedReserva(res.reserva);
-    showToast('¡Reserva confirmada!');
+    showToast(
+      holdTemporary
+        ? 'Hold temporal creado (sin bloqueo definitivo hasta confirmar pago)'
+        : '¡Reserva confirmada!'
+    );
   };
 
   return (
@@ -114,13 +140,19 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
       >
         <div className="pb-2">
           <h1 className="text-2xl font-extrabold text-white">
-            {confirmedReserva ? 'Reserva confirmada' : 'Reserva y pago'}
+            {confirmedReserva
+              ? confirmedReserva.estado === 'Temporal'
+                ? 'Hold temporal guardado'
+                : 'Reserva confirmada'
+              : 'Reserva y pago'}
           </h1>
           <p className="text-xs text-white/85 flex items-center gap-1.5 mt-0.5">
             <Calendar className="w-3.5 h-3.5 text-[#ACD638]" />
             <span>
               {confirmedReserva
-                ? 'Tu turno quedó bloqueado en la agenda del club'
+                ? confirmedReserva.estado === 'Temporal'
+                  ? 'Completa el pago desde Mis Reservas para bloquear definitivamente'
+                  : 'Tu turno quedó bloqueado en la agenda del club'
                 : 'Confirma los detalles de tu reserva y realiza el pago simulado'}
             </span>
           </p>
@@ -340,16 +372,22 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
                   B/. {totals.precioCancha.toFixed(2)}
                 </span>
               </div>
+              {totals.descuentoMembresia > 0 && activeMembership?.plan && (
+                <div className="flex justify-between text-xs text-[#4E7006] font-semibold">
+                  <span>Beneficio {activeMembership.plan.nombre} (-{discountPct}%)</span>
+                  <span className="tabular-nums">-B/. {totals.descuentoMembresia.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-xs text-slate-600">
                 <span>Cargo por servicio ({state.serviceFeePct}%)</span>
                 <span className="font-bold text-[#1E2B45] tabular-nums">
-                  B/. {totals.cargoServicio.toFixed(2)}
+                  B/. {totals.cargoFinal.toFixed(2)}
                 </span>
               </div>
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                 <span className="text-sm font-extrabold text-[#1E2B45]">Total a pagar</span>
                 <span className="rounded-xl bg-[#B6E22E] px-3 py-1 text-sm font-extrabold text-[#16223B] tabular-nums">
-                  {`B/. ${totals.totalPagado.toFixed(2)}`}
+                  {`B/. ${totals.totalFinal.toFixed(2)}`}
                 </span>
               </div>
             </div>
@@ -363,34 +401,42 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
                   </span>
                 </div>
 
-                {(
-                  [
-                    {
-                      id: 'Yappy',
-                      title: 'Yappy (Banco General)',
-                      sub: 'Pago instantáneo Panamá en simulación',
-                      icon: Smartphone,
-                    },
-                    {
-                      id: 'Tarjeta',
-                      title: 'Tarjeta de crédito / débito',
-                      sub: 'Visa, Mastercard o American Express',
-                      icon: CreditCard,
-                    },
-                    {
-                      id: 'Apple Pay',
-                      title: 'Apple Pay',
-                      sub: 'Paga de forma rápida y segura',
-                      icon: Smartphone,
-                    },
-                    {
-                      id: 'PayPal',
-                      title: 'PayPal',
-                      sub: 'Usa tu cuenta de PayPal',
-                      icon: ShieldCheck,
-                    },
-                  ] as const
-                ).map((m) => {
+                {[
+                  ...(walletEnabled
+                    ? [
+                        {
+                          id: 'Monedero Demo' as const,
+                          title: 'Monedero Demo del club',
+                          sub: `Saldo disponible: B/. ${walletBalance.toFixed(2)}`,
+                          icon: Wallet,
+                        },
+                      ]
+                    : []),
+                  {
+                    id: 'Yappy' as const,
+                    title: 'Yappy (Banco General)',
+                    sub: 'Pago instantáneo Panamá en simulación',
+                    icon: Smartphone,
+                  },
+                  {
+                    id: 'Tarjeta' as const,
+                    title: 'Tarjeta de crédito / débito',
+                    sub: 'Visa, Mastercard o American Express',
+                    icon: CreditCard,
+                  },
+                  {
+                    id: 'Apple Pay' as const,
+                    title: 'Apple Pay',
+                    sub: 'Paga de forma rápida y segura',
+                    icon: Smartphone,
+                  },
+                  {
+                    id: 'PayPal' as const,
+                    title: 'PayPal',
+                    sub: 'Usa tu cuenta de PayPal',
+                    icon: ShieldCheck,
+                  },
+                ].map((m) => {
                   const Icon = m.icon;
                   const active = metodo === m.id;
                   return (
@@ -447,11 +493,19 @@ export const BookingCheckoutView: React.FC<BookingCheckoutViewProps> = ({
             <button
               type="button"
               disabled={!totals.tarifaValida}
-              onClick={handleConfirmPayment}
+              onClick={() => handleConfirmPayment(false)}
               className="w-full rounded-2xl bg-[#B6E22E] hover:bg-[#ACD638] disabled:bg-slate-200 disabled:text-slate-400 py-3.5 text-base font-extrabold text-[#16223B] flex items-center justify-center gap-2 shadow-sm cursor-pointer"
             >
               <Lock className="w-4 h-4" />
-              <span>{`Confirmar pago – B/. ${totals.totalPagado.toFixed(2)}`}</span>
+              <span>{`Confirmar pago – B/. ${totals.totalFinal.toFixed(2)}`}</span>
+            </button>
+            <button
+              type="button"
+              disabled={!totals.tarifaValida}
+              onClick={() => handleConfirmPayment(true)}
+              className="w-full rounded-2xl bg-white border border-slate-200 hover:bg-slate-50 py-2.5 text-xs font-bold text-[#273758] cursor-pointer"
+            >
+              Guardar hold temporal (5 min · no bloquea definitivamente hasta pagar)
             </button>
           </>
         )}

@@ -1,7 +1,10 @@
 import type {
+  AppModuleId,
   AppState,
   Cancha,
   Convocatoria,
+  EsperaCancha,
+  Organizacion,
   PartidoResultado,
   PlanificacionGrupo,
   RankingCategory,
@@ -333,7 +336,8 @@ export function applyConfirmedMatchResult(
   if (
     partido.estado !== 'Confirmado' ||
     partido.tipo !== 'Competitivo' ||
-    partido.eloProcesado
+    partido.eloProcesado ||
+    partido.esExternoNoVerificado
   ) {
     return { updatedUsuarios: usuarios, updatedPartido: partido, applied: false };
   }
@@ -529,3 +533,155 @@ export function getLeaderboard(
   }
   return [...list].sort((a, b) => (b.elo[categoria] ?? 1500) - (a.elo[categoria] ?? 1500));
 }
+
+export function findMatchingWaitlistEntries(
+  esperas: EsperaCancha[],
+  sedeId: string,
+  canchaId: string,
+  fecha: string,
+  horaInicio: string
+): EsperaCancha[] {
+  const slotMin = timeToMinutes(horaInicio);
+  return esperas.filter((e) => {
+    if (e.estado !== 'Activa') return false;
+    if (e.sedeId !== sedeId || e.fecha !== fecha) return false;
+    if (e.canchaId && e.canchaId !== canchaId) return false;
+    const from = timeToMinutes(e.horaDesde);
+    const to = timeToMinutes(e.horaHasta);
+    return slotMin >= from && slotMin <= to;
+  });
+}
+
+export function generateAgendaICS(
+  events: {
+    id: string;
+    titulo: string;
+    fecha: string; // YYYY-MM-DD
+    horaInicio: string; // HH:MM
+    duracionMin: number;
+    ubicacion?: string;
+  }[]
+): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Tenis Club Panama//Agenda Personal//ES',
+    'CALSCALE:GREGORIAN',
+  ];
+  for (const ev of events) {
+    const dtDate = ev.fecha.replace(/-/g, '');
+    const startClean = ev.horaInicio.replace(':', '') + '00';
+    const endMins = timeToMinutes(ev.horaInicio) + ev.duracionMin;
+    const endClean = minutesToTime(endMins).replace(':', '') + '00';
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${ev.id}@tenisclub.pa`,
+      `DTSTART;TZID=America/Panama:${dtDate}T${startClean}`,
+      `DTEND;TZID=America/Panama:${dtDate}T${endClean}`,
+      `SUMMARY:${ev.titulo.replace(/\n/g, ' ')}`,
+      `LOCATION:${(ev.ubicacion || 'Panamá').replace(/\n/g, ' ')}`,
+      'END:VEVENT'
+    );
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+export const MODULE_DEPENDENCIES: Partial<Record<AppModuleId, AppModuleId[]>> = {
+  analitica: ['partidos_ranking', 'mi_club'],
+  compatibilidad: ['mi_club'],
+  retos: ['partidos_ranking'],
+  marcador_vivo: ['marcador_personal'],
+  gamificacion: ['mi_club'],
+  torneos: ['partidos_ranking'],
+  ligas: ['partidos_ranking'],
+  academia: ['clases'],
+  tennis_coach: ['mi_club'],
+  comunidad_plus: ['comunidad_basica'],
+};
+
+export const MODULE_LABELS: Record<AppModuleId, { nombre: string; tier: 'Essential' | 'Plus' }> = {
+  partidos_ranking: { nombre: 'Partidos y Ranking Elo', tier: 'Essential' },
+  comunidad_basica: { nombre: 'Comunidad y Planificación', tier: 'Essential' },
+  clases: { nombre: 'Clases e Instructores', tier: 'Essential' },
+  mi_club: { nombre: 'Mi Club (Panel personal E01–E08)', tier: 'Essential' },
+  marcador_personal: { nombre: 'Marcador Personal y Tarjeta', tier: 'Essential' },
+  lista_espera: { nombre: 'Lista de Espera de Canchas', tier: 'Essential' },
+  compatibilidad: { nombre: 'Compatibilidad Inteligente', tier: 'Plus' },
+  analitica: { nombre: 'Analítica Deportiva Avanzada', tier: 'Plus' },
+  retos: { nombre: 'Retos Competitivos', tier: 'Plus' },
+  marcador_vivo: { nombre: 'Marcador en Vivo (Demo)', tier: 'Plus' },
+  gamificacion: { nombre: 'Gamificación Avanzada', tier: 'Plus' },
+  torneos: { nombre: 'Torneos y Cuadros', tier: 'Plus' },
+  ligas: { nombre: 'Ligas, Ladder e Interclubes', tier: 'Plus' },
+  academia: { nombre: 'Academia Digital', tier: 'Plus' },
+  tennis_coach: { nombre: 'Tennis Coach (Reglas)', tier: 'Plus' },
+  actualidad: { nombre: 'Centro de Actualidad', tier: 'Plus' },
+  comunidad_plus: { nombre: 'Comunidad Avanzada / Feed', tier: 'Plus' },
+  membresias: { nombre: 'Membresías y Bonos', tier: 'Plus' },
+  monedero: { nombre: 'Monedero y Fidelización', tier: 'Plus' },
+  marketplace: { nombre: 'Marketplace y Tienda', tier: 'Plus' },
+  servicios_club: { nombre: 'Cafetería, Alquileres y Convenios', tier: 'Plus' },
+  patrocinios: { nombre: 'Patrocinadores y Campañas', tier: 'Plus' },
+};
+
+export function isModuleEnabledForOrg(
+  org: Organizacion | undefined,
+  moduleId: AppModuleId
+): boolean {
+  if (!org || !org.activa) return false;
+  if (moduleId === 'mi_club') return true;
+  return Boolean(org.modulosHabilitados?.[moduleId]);
+}
+
+export function isModuleEnabledForSede(
+  state: Pick<AppState, 'sedes' | 'organizaciones'>,
+  sedeId: string,
+  moduleId: AppModuleId
+): boolean {
+  const sede = state.sedes.find((s) => s.id === sedeId);
+  if (!sede) return false;
+  const org = state.organizaciones.find((o) => o.id === sede.organizacionId);
+  return isModuleEnabledForOrg(org, moduleId);
+}
+
+export function validateModuleToggle(
+  currentModules: Record<AppModuleId, boolean>,
+  targetModule: AppModuleId,
+  enable: boolean
+): { nextModules: Record<AppModuleId, boolean>; cascadeDisabled: AppModuleId[]; cascadeEnabled: AppModuleId[] } {
+  if (targetModule === 'mi_club' && !enable) {
+    return {
+      nextModules: { ...currentModules, mi_club: true },
+      cascadeDisabled: [],
+      cascadeEnabled: [],
+    };
+  }
+
+  const next = { ...currentModules, [targetModule]: enable };
+  const cascadeDisabled: AppModuleId[] = [];
+  const cascadeEnabled: AppModuleId[] = [];
+
+  if (enable) {
+    // Enable required dependencies
+    const deps = MODULE_DEPENDENCIES[targetModule] || [];
+    for (const dep of deps) {
+      if (!next[dep]) {
+        next[dep] = true;
+        cascadeEnabled.push(dep);
+      }
+    }
+  } else {
+    // Disable any dependents
+    for (const [mod, deps] of Object.entries(MODULE_DEPENDENCIES) as [AppModuleId, AppModuleId[]][]) {
+      if (deps.includes(targetModule) && next[mod]) {
+        next[mod] = false;
+        cascadeDisabled.push(mod);
+      }
+    }
+  }
+
+  next.mi_club = true;
+  return { nextModules: next, cascadeDisabled, cascadeEnabled };
+}
+

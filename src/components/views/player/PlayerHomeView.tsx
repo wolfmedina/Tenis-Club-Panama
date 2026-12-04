@@ -7,9 +7,13 @@ import {
   GraduationCap,
   Heart,
   MapPin,
+  Newspaper,
   Pencil,
   Search,
+  ShoppingBag,
+  Sparkles,
   Star,
+  Timer,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -23,11 +27,29 @@ export interface PlayerHomeNavProps {
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
   onOpenChat: () => void;
-  onNavigateTab: (tab: 'inicio' | 'reservas' | 'partidos' | 'comunidad' | 'perfil') => void;
+  onNavigateTab: (tab: 'inicio' | 'reservas' | 'mi_club' | 'partidos' | 'comunidad' | 'perfil') => void;
   onOpenExplore: (initialQuery?: string) => void;
   onOpenSedeDetail: (sedeId: string, canchaId?: string) => void;
   onOpenClasses: () => void;
   onOpenRanking: () => void;
+  onOpenMiClub?: (
+    initialTab?:
+      | 'resumen'
+      | 'historial'
+      | 'rivales'
+      | 'companeros'
+      | 'agenda'
+      | 'metas'
+      | 'logros'
+      | 'marcador'
+      | 'coach'
+      | 'actualidad'
+      | 'privacidad'
+  ) => void;
+  onOpenClubServices?: (
+    initialTab?: 'membresias' | 'monedero' | 'tienda' | 'marketplace' | 'servicios'
+  ) => void;
+  onOpenScoreboard?: () => void;
   onOpenReservationDetail: (reservaId: string) => void;
 }
 
@@ -40,9 +62,21 @@ export const PlayerHomeView: React.FC<PlayerHomeNavProps> = ({
   onOpenSedeDetail,
   onOpenClasses,
   onOpenRanking,
+  onOpenMiClub,
+  onOpenClubServices,
+  onOpenScoreboard,
   onOpenReservationDetail,
 }) => {
-  const { state, currentUser, toggleFavoriteSede, joinConvocatoria, updateUserPreferences } = useApp();
+  const {
+    state,
+    currentUser,
+    activeSede,
+    isModuleEnabled,
+    toggleFavoriteSede,
+    joinConvocatoria,
+    updateUserPreferences,
+    recordCampaignClick,
+  } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [showLocationPicker, setShowLocationPicker] = useState(false);
 
@@ -467,6 +501,122 @@ export const PlayerHomeView: React.FC<PlayerHomeNavProps> = ({
             })}
           </div>
         </section>
+
+        {/* Essential + Plus Quick Hub */}
+        <section aria-label="Mi Club y servicios" className="grid grid-cols-2 gap-2.5">
+          {onOpenMiClub && (
+            <button
+              type="button"
+              onClick={() => onOpenMiClub('resumen')}
+              className="rounded-2xl bg-[#16223B] text-white p-3 text-left shadow-sm flex items-center gap-2.5 cursor-pointer hover:bg-[#1E2E4F] transition"
+            >
+              <span className="w-9 h-9 rounded-xl bg-[#B6E22E] text-[#16223B] flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-xs font-extrabold truncate">Mi Club</span>
+                <span className="block text-[10px] text-white/75 truncate">
+                  Panel personal, metas y equipo
+                </span>
+              </div>
+            </button>
+          )}
+          {onOpenScoreboard && isModuleEnabled('marcador_personal', activeSede.id) && (
+            <button
+              type="button"
+              onClick={onOpenScoreboard}
+              className="rounded-2xl bg-white border border-slate-100 p-3 text-left shadow-sm flex items-center gap-2.5 cursor-pointer hover:border-[#ACD638] transition"
+            >
+              <span className="w-9 h-9 rounded-xl bg-[#EEF4D6] text-[#4E7006] flex items-center justify-center shrink-0">
+                <Timer className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-xs font-extrabold text-[#1E2B45] truncate">
+                  Marcador en cancha
+                </span>
+                <span className="block text-[10px] text-slate-500 truncate">
+                  Sets, tie-break y ficha
+                </span>
+              </div>
+            </button>
+          )}
+          {onOpenClubServices &&
+            (isModuleEnabled('membresias', activeSede.id) ||
+              isModuleEnabled('monedero', activeSede.id) ||
+              isModuleEnabled('servicios_club', activeSede.id)) && (
+              <button
+                type="button"
+                onClick={() => onOpenClubServices('membresias')}
+                className="rounded-2xl bg-white border border-slate-100 p-3 text-left shadow-sm flex items-center gap-2.5 cursor-pointer hover:border-[#ACD638] transition"
+              >
+                <span className="w-9 h-9 rounded-xl bg-[#273758]/10 text-[#273758] flex items-center justify-center shrink-0">
+                  <ShoppingBag className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-xs font-extrabold text-[#1E2B45] truncate">
+                    Tienda y Club
+                  </span>
+                  <span className="block text-[10px] text-slate-500 truncate">
+                    Membresías, monedero y equipo
+                  </span>
+                </div>
+              </button>
+            )}
+          {onOpenMiClub && isModuleEnabled('actualidad', activeSede.id) && (
+            <button
+              type="button"
+              onClick={() => onOpenMiClub('actualidad')}
+              className="rounded-2xl bg-white border border-slate-100 p-3 text-left shadow-sm flex items-center gap-2.5 cursor-pointer hover:border-[#ACD638] transition"
+            >
+              <span className="w-9 h-9 rounded-xl bg-[#EEF4D6] text-[#4E7006] flex items-center justify-center shrink-0">
+                <Newspaper className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-xs font-extrabold text-[#1E2B45] truncate">
+                  Actualidad Pro
+                </span>
+                <span className="block text-[10px] text-slate-500 truncate">
+                  Noticias y calendario local
+                </span>
+              </div>
+            </button>
+          )}
+        </section>
+
+        {/* P17 Adult-only non-intrusive sponsor placement */}
+        {!currentUser.esMenor &&
+          isModuleEnabled('patrocinios', activeSede.id) &&
+          (() => {
+            const activeCampaign = state.campanasPatrocinio.find(
+              (c) => c.activa && c.ubicacion === 'Home' && (!currentUser.esMenor || c.excluyeMenores)
+            );
+            if (!activeCampaign) return null;
+            return (
+              <div className="rounded-2xl bg-white border border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-sm">
+                <div className="min-w-0">
+                  <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400">
+                    Patrocinado · {activeCampaign.marca}
+                  </span>
+                  <p className="text-xs font-bold text-[#1E2B45] truncate">
+                    {activeCampaign.titulo}
+                  </p>
+                  <p className="text-[10.5px] text-slate-500 truncate">
+                    Vigencia: {activeCampaign.vigencia}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    recordCampaignClick(activeCampaign.id);
+                    if (onOpenClubServices) onOpenClubServices('tienda');
+                  }}
+                  className="shrink-0 rounded-xl bg-[#F4F6F9] hover:bg-slate-200 px-3 py-1.5 text-[11px] font-extrabold text-[#273758] cursor-pointer"
+                >
+                  Ver más
+                </button>
+              </div>
+            );
+          })()}
       </div>
     </div>
   );

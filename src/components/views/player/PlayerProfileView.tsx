@@ -3,15 +3,19 @@ import {
   Bell,
   CalendarCheck,
   Camera,
+  ChevronRight,
   Heart,
+  Lock,
   LogOut,
   RotateCcw,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   Trophy,
   UserCog,
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
-import type { Role, SkillLevel } from '../../../types/tennis';
+import type { Modality, Role, SkillLevel } from '../../../types/tennis';
 import { HeaderBar } from '../../HeaderBar';
 import { PWAInstallButton } from '../../PWAComponents';
 import { PlayerAvatar } from '../../VisualAssets';
@@ -20,16 +24,21 @@ interface PlayerProfileViewProps {
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
   onOpenChat: () => void;
+  onOpenMiClub?: (initialTab?: 'resumen' | 'agenda' | 'metas' | 'companeros' | 'privacidad') => void;
+  onOpenClubServices?: (initialTab?: 'membresias' | 'monedero' | 'tienda') => void;
 }
 
 export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
   onOpenMenu,
   onOpenNotifications,
   onOpenChat,
+  onOpenMiClub,
+  onOpenClubServices,
 }) => {
   const {
     state,
     currentUser,
+    isModuleEnabled,
     updateUserPreferences,
     switchRole,
     resetDemoData,
@@ -160,6 +169,47 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
           </div>
         </div>
 
+        {/* Mi Club & Services Shortcuts */}
+        {(onOpenMiClub || onOpenClubServices) && (
+          <div className="grid grid-cols-2 gap-2.5">
+            {onOpenMiClub && (
+              <button
+                type="button"
+                onClick={() => onOpenMiClub('resumen')}
+                className="rounded-2xl bg-[#16223B] text-white p-3.5 text-left flex items-center justify-between gap-2 shadow-sm cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#B6E22E] uppercase">
+                    <Sparkles className="w-3 h-3" /> Panel personal
+                  </span>
+                  <span className="block text-xs font-extrabold mt-0.5 truncate">
+                    Mi Club
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#B6E22E] shrink-0" />
+              </button>
+            )}
+            {onOpenClubServices &&
+              (isModuleEnabled('membresias') || isModuleEnabled('monedero')) && (
+                <button
+                  type="button"
+                  onClick={() => onOpenClubServices('membresias')}
+                  className="rounded-2xl bg-white border border-slate-100 p-3.5 text-left flex items-center justify-between gap-2 shadow-sm cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#5E8210] uppercase">
+                      <ShoppingBag className="w-3 h-3" /> Club
+                    </span>
+                    <span className="block text-xs font-extrabold text-[#1E2B45] mt-0.5 truncate">
+                      Membresías y Tienda
+                    </span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              )}
+          </div>
+        )}
+
         {/* PWA Install Prompt */}
         <PWAInstallButton />
 
@@ -227,6 +277,144 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
             >
               {currentUser.pushHabilitado ? 'Activo' : 'Inactivo'}
             </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenNotifications}
+            className="w-full rounded-xl bg-[#F4F6F9] hover:bg-slate-200 py-2 px-3 text-xs font-bold text-[#273758] flex items-center justify-between cursor-pointer"
+          >
+            <span>Abrir centro de notificaciones</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Availability & Privacy Settings (Essential/Plus) */}
+        <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-[#1E2B45] flex items-center gap-1.5">
+              <Lock className="w-4 h-4 text-[#273758]" />
+              Disponibilidad y privacidad
+            </h2>
+            <span className="text-[10.5px] font-bold text-slate-400">Para rivales compatibles</span>
+          </div>
+
+          <div>
+            <span className="block text-[11px] font-bold text-slate-500 mb-1.5">Días habituales</span>
+            <div className="flex flex-wrap gap-1.5">
+              {(['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const).map((day) => {
+                const dias = currentUser.disponibilidad?.dias || [];
+                const active = dias.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => {
+                      const nextDias = active ? dias.filter((d) => d !== day) : [...dias, day];
+                      updateUserPreferences({
+                        disponibilidad: {
+                          dias: nextDias,
+                          franjas: currentUser.disponibilidad?.franjas || ['Noche'],
+                        },
+                      });
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                      active ? 'bg-[#B6E22E] text-[#16223B]' : 'bg-[#F4F6F9] text-slate-500'
+                    }`}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-[11px] font-bold text-slate-500 mb-1.5">Franjas horarias</span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['Mañana', 'Tarde', 'Noche'] as const).map((fr) => {
+                const franjas = currentUser.disponibilidad?.franjas || [];
+                const active = franjas.includes(fr);
+                return (
+                  <button
+                    key={fr}
+                    type="button"
+                    onClick={() => {
+                      const nextFr = active ? franjas.filter((f) => f !== fr) : [...franjas, fr];
+                      updateUserPreferences({
+                        disponibilidad: {
+                          dias: currentUser.disponibilidad?.dias || ['Vie', 'Sáb'],
+                          franjas: nextFr,
+                        },
+                      });
+                    }}
+                    className={`rounded-xl py-1.5 text-[11px] font-bold cursor-pointer ${
+                      active ? 'bg-[#273758] text-white' : 'bg-[#F4F6F9] text-slate-600'
+                    }`}
+                  >
+                    {fr}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-[11px] font-bold text-slate-500 mb-1.5">Modalidad preferida</span>
+            <div className="flex flex-wrap gap-1.5">
+              {(['Individual', 'Dobles', 'Dobles mixto'] as Modality[]).map((mod) => {
+                const prefs = currentUser.preferenciasModalidad || [];
+                const active = prefs.includes(mod);
+                return (
+                  <button
+                    key={mod}
+                    type="button"
+                    onClick={() =>
+                      updateUserPreferences({
+                        preferenciasModalidad: active
+                          ? prefs.filter((m) => m !== mod)
+                          : [...prefs, mod],
+                      })
+                    }
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                      active ? 'bg-[#ECFCCB] text-[#4E7006] border border-[#ACD638]' : 'bg-[#F4F6F9] text-slate-500'
+                    }`}
+                  >
+                    {mod}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5 pt-2 border-t border-slate-100 text-xs">
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-semibold text-slate-700">Perfil público visible en comunidad</span>
+              <input
+                type="checkbox"
+                checked={currentUser.perfilPublico !== false}
+                onChange={(e) => updateUserPreferences({ perfilPublico: e.target.checked })}
+                className="accent-[#6E9214]"
+              />
+            </label>
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-semibold text-slate-700">Mostrarme en buscador de compatibles</span>
+              <input
+                type="checkbox"
+                checked={currentUser.mostrarEnBuscador !== false}
+                onChange={(e) => updateUserPreferences({ mostrarEnBuscador: e.target.checked })}
+                className="accent-[#6E9214]"
+              />
+            </label>
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-semibold text-slate-700">Silenciar avisos automáticos de logros</span>
+              <input
+                type="checkbox"
+                checked={Boolean(currentUser.silenciarLogros)}
+                onChange={(e) => updateUserPreferences({ silenciarLogros: e.target.checked })}
+                className="accent-[#6E9214]"
+              />
+            </label>
           </div>
         </div>
 

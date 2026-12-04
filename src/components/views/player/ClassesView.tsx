@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   ChevronRight,
@@ -8,7 +8,7 @@ import {
   MapPin,
   Search,
   Star,
-  User,
+  Ticket,
   Users,
   CheckCircle2,
 } from 'lucide-react';
@@ -20,6 +20,7 @@ import { HeaderBar } from '../../HeaderBar';
 import { PlayerAvatar, resolveAvatarPhoto } from '../../VisualAssets';
 
 interface ClassesViewProps {
+  initialTab?: 'instructores' | 'misclases' | 'academia';
   onBack: () => void;
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
@@ -27,13 +28,24 @@ interface ClassesViewProps {
 }
 
 export const ClassesView: React.FC<ClassesViewProps> = ({
+  initialTab = 'instructores',
   onBack,
   onOpenMenu,
   onOpenNotifications,
   onOpenChat,
 }) => {
-  const { state, currentUser, bookClass, enrollInExistingClass } = useApp();
-  const [tab, setTab] = useState<'instructores' | 'misclases'>('instructores');
+  const {
+    state,
+    currentUser,
+    isModuleEnabled,
+    bookClass,
+    enrollInExistingClass,
+    toggleDrillCompletion,
+  } = useApp();
+  const [tab, setTab] = useState<'instructores' | 'misclases' | 'academia'>(initialTab);
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [query, setQuery] = useState('');
   const [sedeFilter, setSedeFilter] = useState('Todas');
   const [selectedInstructor, setSelectedInstructor] = useState<Instructor | null>(null);
@@ -46,7 +58,25 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   const [bookHora, setBookHora] = useState('');
   const [bookTipo, setBookTipo] = useState<ClaseProgramada['tipo']>('Individual');
   const [bookMetodo, setBookMetodo] = useState<PaymentMethod>('Tarjeta');
+  const [bookBonoId, setBookBonoId] = useState('');
   const [bookError, setBookError] = useState('');
+
+  const activeBonos = useMemo(
+    () =>
+      isModuleEnabled('membresias')
+        ? state.bonosClase.filter(
+            (b) => b.usuarioId === currentUser.id && b.sesionesTotales - b.sesionesUsadas > 0
+          )
+        : [],
+    [state.bonosClase, currentUser.id, isModuleEnabled]
+  );
+  const myAcademiaPlans = useMemo(
+    () =>
+      isModuleEnabled('academia')
+        ? state.planesAcademia.filter((p) => p.alumnoId === currentUser.id)
+        : [],
+    [state.planesAcademia, currentUser.id, isModuleEnabled]
+  );
 
   const filteredInstructors = useMemo(() => {
     return state.instructores.filter((inst) => {
@@ -121,21 +151,32 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setTab('instructores')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                className={`px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
                   tab === 'instructores' ? 'bg-[#B6E22E] text-[#16223B]' : 'text-white'
                 }`}
               >
-                Instructores
+                Profs
               </button>
               <button
                 type="button"
                 onClick={() => setTab('misclases')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                className={`px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
                   tab === 'misclases' ? 'bg-[#B6E22E] text-[#16223B]' : 'text-white'
                 }`}
               >
-                Mis clases ({myClasses.length})
+                Clases ({myClasses.length})
               </button>
+              {isModuleEnabled('academia') && (
+                <button
+                  type="button"
+                  onClick={() => setTab('academia')}
+                  className={`px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    tab === 'academia' ? 'bg-[#B6E22E] text-[#16223B]' : 'text-white'
+                  }`}
+                >
+                  Academia
+                </button>
+              )}
             </div>
           </div>
 
@@ -340,7 +381,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
               })}
             </div>
           </>
-        ) : (
+        ) : tab === 'misclases' ? (
           /* Mis clases */
           <div className="space-y-3">
             {myClasses.length === 0 ? (
@@ -383,6 +424,67 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Cancha e instructor bloqueados simultáneamente en agenda
                     </p>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          /* P09 Academia Digital */
+          <div className="space-y-3">
+            <h2 className="text-base font-extrabold text-[#1E2B45]">
+              Academia Digital · Plan de entrenamiento
+            </h2>
+            {myAcademiaPlans.length === 0 ? (
+              <div className="rounded-2xl bg-white p-6 text-center text-xs text-slate-500">
+                Tu entrenador aún no asigna un plan en esta sede.
+              </div>
+            ) : (
+              myAcademiaPlans.map((plan) => {
+                const inst = state.instructores.find((i) => i.id === plan.instructorId);
+                const doneCount = plan.ejercicios.filter((e) => e.completado).length;
+                return (
+                  <div key={plan.id} className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-[10.5px] font-extrabold text-[#5E8210] uppercase">
+                          {plan.titulo} · {plan.objetivo}
+                        </span>
+                        <h3 className="text-sm font-extrabold text-[#1E2B45]">
+                          Coach {inst?.nombre}
+                        </h3>
+                      </div>
+                      <span className="rounded-lg bg-[#ECFCCB] px-2.5 py-1 text-[11px] font-extrabold text-[#4E7006] tabular-nums">
+                        {doneCount}/{plan.ejercicios.length}
+                      </span>
+                    </div>
+                    <p className="rounded-xl bg-[#F4F6F9] p-2.5 text-xs text-slate-600">
+                      <strong>Feedback:</strong> {plan.retroalimentacion}
+                    </p>
+                    <div className="space-y-1.5">
+                      {plan.ejercicios.map((ej) => (
+                        <button
+                          key={ej.id}
+                          type="button"
+                          onClick={() => toggleDrillCompletion(plan.id, ej.id)}
+                          className={`w-full rounded-xl p-2.5 text-left text-xs border flex items-center justify-between cursor-pointer ${
+                            ej.completado
+                              ? 'border-[#ACD638] bg-[#F7FCEB]'
+                              : 'border-slate-200 bg-white'
+                          }`}
+                        >
+                          <div>
+                            <span className="font-bold text-[#1E2B45] block">{ej.nombre}</span>
+                            <span className="text-[10.5px] text-slate-500">
+                              Foco: {ej.foco} · {ej.duracionMin} min
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-extrabold text-[#5E8210]">
+                            {ej.completado ? '✓ Hecho' : 'Pendiente'}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 );
               })
@@ -559,17 +661,40 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-[#1E2B45] mb-1">Pago simulado</label>
-              <select
-                value={bookMetodo}
-                onChange={(e) => setBookMetodo(e.target.value as PaymentMethod)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-              >
-                <option value="Tarjeta">Tarjeta (B/. {selectedInstructor.precioBase.toFixed(2)})</option>
-                <option value="Yappy">Yappy (B/. {selectedInstructor.precioBase.toFixed(2)})</option>
-              </select>
-            </div>
+            {activeBonos.length > 0 && (
+              <div className="rounded-xl bg-[#F7FCEB] border border-[#ACD638] p-2.5 space-y-1">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-[#1E2B45]">
+                  <Ticket className="w-3.5 h-3.5 text-[#5E8210]" />
+                  Usar bono de clases disponible (Opcional)
+                </label>
+                <select
+                  value={bookBonoId}
+                  onChange={(e) => setBookBonoId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  <option value="">Pagar clase normal</option>
+                  {activeBonos.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      Paquete {b.paquete} clases ({b.sesionesTotales - b.sesionesUsadas} restantes)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {!bookBonoId && (
+              <div>
+                <label className="block text-xs font-bold text-[#1E2B45] mb-1">Pago simulado</label>
+                <select
+                  value={bookMetodo}
+                  onChange={(e) => setBookMetodo(e.target.value as PaymentMethod)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                >
+                  <option value="Tarjeta">Tarjeta (B/. {selectedInstructor.precioBase.toFixed(2)})</option>
+                  <option value="Yappy">Yappy (B/. {selectedInstructor.precioBase.toFixed(2)})</option>
+                </select>
+              </div>
+            )}
 
             {bookError && <p className="text-xs font-bold text-rose-600">{bookError}</p>}
 
@@ -593,10 +718,12 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                     horaInicio: bookHora,
                     duracionMin: 60,
                     metodoPago: bookMetodo,
+                    usarBonoId: bookBonoId || undefined,
                   });
                   if (!res.ok) {
                     setBookError(res.error || 'No disponible');
                   } else {
+                    setBookBonoId('');
                     setSelectedInstructor(null);
                     setTab('misclases');
                   }

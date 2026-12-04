@@ -5,6 +5,8 @@ import {
   ChevronRight,
   Clock,
   Crown,
+  Flag,
+  Heart,
   Info,
   MapPin,
   MessageSquare,
@@ -12,12 +14,13 @@ import {
   Send,
   ShieldAlert,
   Star,
+  UserCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { DEMO_DATES, TIME_SLOTS } from '../../../data/seedData';
-import type { Modality, PaymentMethod, SkillLevel } from '../../../types/tennis';
+import type { Modality, PaymentMethod, PublicacionFeed, SkillLevel } from '../../../types/tennis';
 import { formatHour12, isSlotAvailable } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
 import { CourtScene, PlayerAvatar } from '../../VisualAssets';
@@ -59,6 +62,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
   const {
     state,
     currentUser,
+    isModuleEnabled,
     joinConvocatoria,
     leaveConvocatoria,
     approvePendingPlayer,
@@ -68,12 +72,22 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     votePlanificacion,
     sendPlanificacionMessage,
     convertPlanificacionToBooking,
+    createFeedPost,
+    togglePostReaction,
+    addPostComment,
+    reportFeedPost,
+    toggleFollowUser,
+    toggleBlockUser,
     showToast,
   } = useApp();
 
-  const [subTab, setSubTab] = useState<'abiertos' | 'actividad' | 'planificacion'>(
+  const [subTab, setSubTab] = useState<'abiertos' | 'actividad' | 'planificacion' | 'muro'>(
     'abiertos'
   );
+  const [postText, setPostText] = useState('');
+  const [postVis, setPostVis] = useState<PublicacionFeed['visibilidad']>('Club');
+  const [postMatchId, setPostMatchId] = useState('');
+  const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [nivelFilter, setNivelFilter] = useState<'Todos' | SkillLevel>('Todos');
   const [sedeFilter, setSedeFilter] = useState<string>('Todas');
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
@@ -253,40 +267,57 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
           )}
 
           {/* Segmented Nav */}
-          <div className="mt-3 rounded-full bg-white p-1 grid grid-cols-3 gap-1 shadow-sm">
+          <div
+            className={`mt-3 rounded-full bg-white p-1 grid gap-1 shadow-sm ${
+              isModuleEnabled('comunidad_plus') ? 'grid-cols-4' : 'grid-cols-3'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setSubTab('abiertos')}
-              className={`rounded-full py-2 text-[11.5px] font-extrabold transition cursor-pointer ${
+              className={`rounded-full py-2 text-[11px] font-extrabold transition cursor-pointer ${
                 subTab === 'abiertos'
                   ? 'bg-[#B6E22E] text-[#16223B]'
                   : 'text-[#273758] hover:bg-slate-100'
               }`}
             >
-              Partidos abiertos
+              Abiertos
             </button>
             <button
               type="button"
               onClick={() => setSubTab('actividad')}
-              className={`rounded-full py-2 text-[11.5px] font-extrabold transition cursor-pointer ${
+              className={`rounded-full py-2 text-[11px] font-extrabold transition cursor-pointer ${
                 subTab === 'actividad'
                   ? 'bg-[#B6E22E] text-[#16223B]'
                   : 'text-[#273758] hover:bg-slate-100'
               }`}
             >
-              Mi actividad
+              Actividad
             </button>
             <button
               type="button"
               onClick={() => setSubTab('planificacion')}
-              className={`rounded-full py-2 text-[11.5px] font-extrabold transition cursor-pointer ${
+              className={`rounded-full py-2 text-[11px] font-extrabold transition cursor-pointer ${
                 subTab === 'planificacion'
                   ? 'bg-[#B6E22E] text-[#16223B]'
                   : 'text-[#273758] hover:bg-slate-100'
               }`}
             >
-              Planificar grupo
+              Grupos
             </button>
+            {isModuleEnabled('comunidad_plus') && (
+              <button
+                type="button"
+                onClick={() => setSubTab('muro')}
+                className={`rounded-full py-2 text-[11px] font-extrabold transition cursor-pointer ${
+                  subTab === 'muro'
+                    ? 'bg-[#B6E22E] text-[#16223B]'
+                    : 'text-[#273758] hover:bg-slate-100'
+                }`}
+              >
+                Muro club
+              </button>
+            )}
           </div>
         </div>
       </HeaderBar>
@@ -349,7 +380,224 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
           </button>
         </div>
 
-        {subTab === 'planificacion' && activePlan ? (
+        {subTab === 'muro' && isModuleEnabled('comunidad_plus') ? (
+          <div className="space-y-3.5">
+            {currentUser.esMenor ? (
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-800 flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                Publicaciones abiertas limitadas en cuentas Junior por seguridad.
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const res = createFeedPost({
+                    texto: postText,
+                    visibilidad: postVis,
+                    partidoVinculadoId: postMatchId || undefined,
+                  });
+                  if (res.ok) {
+                    setPostText('');
+                    setPostMatchId('');
+                  }
+                }}
+                className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2.5"
+              >
+                <h2 className="text-xs font-extrabold text-[#1E2B45]">
+                  Publicar en el Muro del Club
+                </h2>
+                <textarea
+                  value={postText}
+                  onChange={(e) => setPostText(e.target.value)}
+                  rows={2}
+                  placeholder="Comparte tu partido, búsqueda de pareja o sesión en cancha..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  required
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={postVis}
+                    onChange={(e) => setPostVis(e.target.value as PublicacionFeed['visibilidad'])}
+                    className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold"
+                  >
+                    <option value="Pública">Pública</option>
+                    <option value="Club">Solo Club</option>
+                    <option value="Solo amigos">Solo seguidos</option>
+                  </select>
+                  <select
+                    value={postMatchId}
+                    onChange={(e) => setPostMatchId(e.target.value)}
+                    className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="">Sin marcador adjunto</option>
+                    {state.partidos
+                      .filter((p) => p.estado === 'Confirmado')
+                      .slice(0, 5)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.marcadorSets} ({p.fecha})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-[#B6E22E] py-2 text-xs font-extrabold text-[#16223B] cursor-pointer"
+                >
+                  Publicar en el muro
+                </button>
+              </form>
+            )}
+
+            {state.publicacionesFeed
+              .filter(
+                (post) =>
+                  !post.ocultaPorModeracion &&
+                  !(currentUser.bloqueadosIds || []).includes(post.autorId)
+              )
+              .map((post) => {
+                const autor = state.usuarios.find((u) => u.id === post.autorId);
+                const linkedMatch = post.partidoVinculadoId
+                  ? state.partidos.find((p) => p.id === post.partidoVinculadoId)
+                  : undefined;
+                const liked = post.reaccionesIds.includes(currentUser.id);
+                const following = (currentUser.siguiendoIds || []).includes(post.autorId);
+                const isMine = post.autorId === currentUser.id;
+                return (
+                  <div
+                    key={post.id}
+                    className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <PlayerAvatar
+                          nombre={autor?.nombre || 'Jugador'}
+                          seed={autor?.avatarSeed}
+                          avatarUrl={autor?.avatarUrl}
+                          size="sm"
+                        />
+                        <div>
+                          <span className="text-xs font-extrabold text-[#1E2B45] block">
+                            {autor?.nombre || 'Socio del club'}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {post.fechaTexto} · {post.visibilidad}
+                          </span>
+                        </div>
+                      </div>
+                      {!isMine && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleFollowUser(post.autorId)}
+                            className={`rounded-lg px-2 py-1 text-[10px] font-bold cursor-pointer ${
+                              following ? 'bg-[#273758] text-white' : 'bg-[#F4F6F9] text-[#273758]'
+                            }`}
+                          >
+                            {following ? (
+                              <span className="inline-flex items-center gap-1">
+                                <UserCheck className="w-3 h-3" /> Siguiendo
+                              </span>
+                            ) : (
+                              'Seguir'
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => reportFeedPost(post.id)}
+                            aria-label="Reportar publicación"
+                            className="rounded-lg bg-slate-100 p-1.5 text-slate-500 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Flag className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleBlockUser(post.autorId)}
+                            className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500 cursor-pointer"
+                          >
+                            Bloquear
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="text-xs text-slate-700 leading-relaxed">{post.texto}</p>
+
+                    {linkedMatch && (
+                      <div className="rounded-xl bg-[#16223B] text-white px-3 py-2 flex items-center justify-between text-[11px]">
+                        <span className="font-bold">Resultado vinculado ({linkedMatch.tipo})</span>
+                        <span className="font-mono font-extrabold text-[#B6E22E]">
+                          {linkedMatch.marcadorSets}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-3 pt-1 border-t border-slate-100 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => togglePostReaction(post.id)}
+                        className={`inline-flex items-center gap-1 font-bold cursor-pointer ${
+                          liked ? 'text-rose-600' : 'text-slate-500'
+                        }`}
+                      >
+                        <Heart className={`w-3.5 h-3.5 ${liked ? 'fill-current' : ''}`} />
+                        <span>{post.reaccionesIds.length}</span>
+                      </button>
+                      <span className="inline-flex items-center gap-1 text-slate-500 font-bold">
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        {post.comentarios.length}
+                      </span>
+                    </div>
+
+                    {post.comentarios.length > 0 && (
+                      <div className="space-y-1 bg-[#F4F6F9] rounded-xl p-2">
+                        {post.comentarios.map((c) => {
+                          const cAutor = state.usuarios.find((u) => u.id === c.autorId);
+                          return (
+                            <p key={c.id} className="text-[11px] text-slate-700">
+                              <strong className="text-[#1E2B45]">
+                                {cAutor?.nombre || 'Socio'}:
+                              </strong>{' '}
+                              {c.texto}
+                            </p>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {!currentUser.esMenor && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const txt = commentInputs[post.id] || '';
+                          if (!txt.trim()) return;
+                          addPostComment(post.id, txt);
+                          setCommentInputs((prev) => ({ ...prev, [post.id]: '' }));
+                        }}
+                        className="flex gap-1.5"
+                      >
+                        <input
+                          type="text"
+                          value={commentInputs[post.id] || ''}
+                          onChange={(e) =>
+                            setCommentInputs((prev) => ({ ...prev, [post.id]: e.target.value }))
+                          }
+                          placeholder="Escribe un comentario..."
+                          className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-xl bg-[#273758] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                        >
+                          Enviar
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        ) : subTab === 'planificacion' && activePlan ? (
           /* 06_Planificacion_Grupal View */
           <div className="space-y-3.5">
             {/* Group Planning Visual Banner */}

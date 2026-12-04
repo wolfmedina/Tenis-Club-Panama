@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Activity,
   Bell,
   Building2,
   Calendar,
@@ -29,15 +30,20 @@ import { LoginView } from './views/LoginView';
 import { SuperAdminView, type SuperAdminTab } from './views/SuperAdminView';
 import { BookingCheckoutView } from './views/player/BookingCheckoutView';
 import { ClassesView } from './views/player/ClassesView';
+import { ClubStoreServicesView } from './views/player/ClubStoreServicesView';
 import { CommunityView } from './views/player/CommunityView';
 import { CourtDetailView } from './views/player/CourtDetailView';
 import { ExploreCourtsView } from './views/player/ExploreCourtsView';
 import { MatchesRankingView } from './views/player/MatchesRankingView';
+import { MiClubView, type MiClubTab } from './views/player/MiClubView';
 import { MyBookingsView } from './views/player/MyBookingsView';
 import { PlayerHomeView } from './views/player/PlayerHomeView';
 import { PlayerProfileView } from './views/player/PlayerProfileView';
+import { ScoreboardPanel } from './views/player/ScoreboardModal';
 
-type PlayerTab = 'inicio' | 'reservas' | 'partidos' | 'comunidad' | 'perfil';
+type PlayerTab = 'inicio' | 'reservas' | 'mi_club' | 'partidos' | 'comunidad' | 'perfil';
+type MatchesMode = 'ranking' | 'partidos' | 'retos' | 'torneos' | 'ligas' | 'marcador';
+type StoreInitialTab = 'membresias' | 'monedero' | 'tienda' | 'marketplace' | 'servicios';
 type PlayerSubScreen =
   | { type: 'tab' }
   | { type: 'explore'; query?: string }
@@ -53,8 +59,23 @@ type PlayerSubScreen =
         modalidad: Modality;
       };
     }
-  | { type: 'clases' }
-  | { type: 'ranking' };
+  | { type: 'clases'; initialTab?: 'instructores' | 'misclases' | 'academia' }
+  | { type: 'ranking'; mode?: MatchesMode }
+  | { type: 'clubServices'; initialTab?: StoreInitialTab }
+  | { type: 'marcador' };
+
+const PLAYER_PRIMARY_NAV: {
+  id: PlayerTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'inicio', label: 'Inicio', icon: Home },
+  { id: 'reservas', label: 'Reservas', icon: Calendar },
+  { id: 'mi_club', label: 'Mi Club', icon: Activity },
+  { id: 'partidos', label: 'Partidos', icon: Trophy },
+  { id: 'comunidad', label: 'Comunidad', icon: Users },
+  { id: 'perfil', label: 'Perfil', icon: User },
+];
 
 export const AppShell: React.FC = () => {
   const {
@@ -62,6 +83,7 @@ export const AppShell: React.FC = () => {
     currentUser,
     activeSede,
     toast,
+    isModuleEnabled,
     switchRole,
     switchSede,
     markAllNotificationsRead,
@@ -76,6 +98,11 @@ export const AppShell: React.FC = () => {
   const [showSplash, setShowSplash] = useState(!isAutostart);
   const [playerTab, setPlayerTab] = useState<PlayerTab>('inicio');
   const [playerScreen, setPlayerScreen] = useState<PlayerSubScreen>({ type: 'tab' });
+  const [miClubTabState, setMiClubTabState] = useState<{ tab: MiClubTab; nonce: number }>({
+    tab: 'resumen',
+    nonce: 0,
+  });
+  const [matchesModeNonce, setMatchesModeNonce] = useState(0);
   const [bookingDetailFocus, setBookingDetailFocus] = useState<string | undefined>(undefined);
   const [convPreselectedReserva, setConvPreselectedReserva] = useState<string | null>(null);
 
@@ -101,6 +128,20 @@ export const AppShell: React.FC = () => {
   const navigatePlayerTab = (tab: PlayerTab) => {
     setPlayerTab(tab);
     setPlayerScreen({ type: 'tab' });
+    if (tab === 'partidos') {
+      setMatchesModeNonce((n) => n + 1);
+    }
+  };
+
+  const openMiClub = (initialTab: MiClubTab = 'resumen') => {
+    setMiClubTabState((prev) => ({ tab: initialTab, nonce: prev.nonce + 1 }));
+    setPlayerTab('mi_club');
+    setPlayerScreen({ type: 'tab' });
+  };
+
+  const openMatchesSubMode = (mode: MatchesMode) => {
+    setMatchesModeNonce((n) => n + 1);
+    setPlayerScreen({ type: 'ranking', mode });
   };
 
   const userNotifications = state.notificaciones.filter(
@@ -108,7 +149,7 @@ export const AppShell: React.FC = () => {
   );
 
   return (
-    <div className="h-dvh w-full desktop-court-backdrop relative flex justify-center overflow-hidden">
+    <div className="h-dvh w-full desktop-court-backdrop relative flex flex-col items-center overflow-hidden">
       {/* Subtle corporate court-lines photography in desktop lateral areas */}
       <div
         aria-hidden="true"
@@ -124,8 +165,142 @@ export const AppShell: React.FC = () => {
         <div className="absolute inset-0 bg-radial from-transparent via-[#16223B]/55 to-[#10192D]/90" />
       </div>
 
+      {/* Desktop Primary Navigation Bar (hidden on mobile, equivalent primary bar on md+) */}
+      {state.isAuthenticated && (
+        <header className="hidden md:flex relative z-20 w-full bg-[#16233B]/95 backdrop-blur-md border-b border-white/10 px-5 py-2 items-center justify-between gap-4 text-white shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="bg-[#273758] p-1 rounded-lg">
+              <BrandLogo size="sm" className="h-6 w-auto" />
+            </div>
+            <div className="leading-tight">
+              <span className="block text-xs font-extrabold tracking-tight">Tenis Club Panamá</span>
+              <span className="block text-[10px] text-[#B6E22E] font-semibold">
+                {activeSede.nombre}
+              </span>
+            </div>
+          </div>
+
+          {currentUser.rol === 'jugador' && (
+            <nav aria-label="Navegación principal escritorio" className="flex items-center gap-1">
+              {PLAYER_PRIMARY_NAV.map((item) => {
+                const Icon = item.icon;
+                const active = playerScreen.type === 'tab' && playerTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigatePlayerTab(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      active
+                        ? 'bg-[#B6E22E] text-[#16223B] shadow-sm'
+                        : 'text-white/80 hover:text-white hover:bg-white/10'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+
+          {currentUser.rol === 'admin' && (
+            <nav aria-label="Navegación principal escritorio" className="flex items-center gap-1">
+              {(
+                [
+                  { id: 'inicio', label: 'Inicio' },
+                  { id: 'reservas', label: 'Reservas' },
+                  { id: 'clases', label: 'Clases' },
+                  { id: 'canchas', label: 'Canchas' },
+                  { id: 'mantenimiento', label: 'Mant.' },
+                  { id: 'perfil', label: 'Perfil' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setAdminTab(item.id)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                    adminTab === item.id
+                      ? 'bg-[#B6E22E] text-[#16223B]'
+                      : 'text-white/80 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          )}
+
+          {currentUser.rol === 'instructor' && (
+            <nav aria-label="Navegación principal escritorio" className="flex items-center gap-1">
+              {(
+                [
+                  { id: 'inicio', label: 'Inicio' },
+                  { id: 'agenda', label: 'Agenda' },
+                  { id: 'alumnos', label: 'Alumnos' },
+                  { id: 'ingresos', label: 'Ingresos' },
+                  { id: 'perfil', label: 'Perfil' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setInstTab(item.id)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                    instTab === item.id
+                      ? 'bg-[#B6E22E] text-[#16223B]'
+                      : 'text-white/80 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          )}
+
+          {currentUser.rol === 'superadmin' && (
+            <nav aria-label="Navegación principal escritorio" className="flex items-center gap-1">
+              {(
+                [
+                  { id: 'dashboard', label: 'Nacional' },
+                  { id: 'organizaciones', label: 'Clubes' },
+                  { id: 'disputas', label: 'Disputas' },
+                  { id: 'config', label: 'Config' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSuperTab(item.id)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                    superTab === item.id
+                      ? 'bg-[#B6E22E] text-[#16223B]'
+                      : 'text-white/80 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          )}
+
+          <div className="flex items-center gap-2 shrink-0 text-[11px] font-bold text-white/80">
+            <span className="truncate max-w-[140px]">{currentUser.nombre}</span>
+            <button
+              type="button"
+              onClick={() => setShowMenu(true)}
+              className="rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-white cursor-pointer"
+            >
+              Menú
+            </button>
+          </div>
+        </header>
+      )}
+
       {/* Centered 480px Vertical PWA Container */}
-      <div className="w-full max-w-[480px] h-dvh bg-[#F4F6F9] relative flex flex-col shadow-2xl overflow-hidden">
+      <div className="w-full max-w-[480px] flex-1 min-h-0 bg-[#F4F6F9] relative flex flex-col shadow-2xl overflow-hidden">
         <OfflineIndicator />
 
         {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
@@ -186,6 +361,7 @@ export const AppShell: React.FC = () => {
                   )}
                   {playerScreen.type === 'clases' && (
                     <ClassesView
+                      initialTab={playerScreen.initialTab || 'instructores'}
                       onBack={() => setPlayerScreen({ type: 'tab' })}
                       onOpenMenu={() => setShowMenu(true)}
                       onOpenNotifications={openNotifications}
@@ -194,12 +370,43 @@ export const AppShell: React.FC = () => {
                   )}
                   {playerScreen.type === 'ranking' && (
                     <MatchesRankingView
-                      initialMode="ranking"
+                      initialMode={playerScreen.mode || 'ranking'}
+                      modeNonce={matchesModeNonce}
                       onBack={() => setPlayerScreen({ type: 'tab' })}
                       onOpenMenu={() => setShowMenu(true)}
                       onOpenNotifications={openNotifications}
                       onOpenChat={() => setShowChatSheet(true)}
                     />
+                  )}
+                  {playerScreen.type === 'clubServices' && (
+                    <ClubStoreServicesView
+                      initialTab={playerScreen.initialTab}
+                      onBack={() => setPlayerScreen({ type: 'tab' })}
+                      onOpenMenu={() => setShowMenu(true)}
+                      onOpenNotifications={openNotifications}
+                      onOpenChat={() => setShowChatSheet(true)}
+                    />
+                  )}
+                  {playerScreen.type === 'marcador' && (
+                    <div className="flex flex-col min-h-full bg-[#F4F6F9]">
+                      <HeaderBar
+                        variant="lines"
+                        onBack={() => setPlayerScreen({ type: 'tab' })}
+                        onOpenMenu={() => setShowMenu(true)}
+                        onOpenNotifications={openNotifications}
+                        onOpenChat={() => setShowChatSheet(true)}
+                      >
+                        <div className="pb-1">
+                          <h1 className="text-2xl font-extrabold text-white">Marcador en cancha</h1>
+                          <p className="text-xs text-white/80">
+                            Conteo punto a punto · Deuce, tie-break y tarjeta compartible
+                          </p>
+                        </div>
+                      </HeaderBar>
+                      <div className="p-4 pb-8">
+                        <ScoreboardPanel />
+                      </div>
+                    </div>
                   )}
                   {playerScreen.type === 'tab' && (
                     <>
@@ -213,8 +420,15 @@ export const AppShell: React.FC = () => {
                           onOpenSedeDetail={(sedeId, canchaId) =>
                             setPlayerScreen({ type: 'sedeDetail', sedeId, canchaId })
                           }
-                          onOpenClasses={() => setPlayerScreen({ type: 'clases' })}
-                          onOpenRanking={() => setPlayerScreen({ type: 'ranking' })}
+                          onOpenClasses={() =>
+                            setPlayerScreen({ type: 'clases', initialTab: 'instructores' })
+                          }
+                          onOpenRanking={() => openMatchesSubMode('ranking')}
+                          onOpenMiClub={(initialTab) => openMiClub(initialTab)}
+                          onOpenClubServices={(initialTab) =>
+                            setPlayerScreen({ type: 'clubServices', initialTab })
+                          }
+                          onOpenScoreboard={() => openMiClub('marcador')}
                           onOpenReservationDetail={(resId) => {
                             setBookingDetailFocus(resId);
                             navigatePlayerTab('reservas');
@@ -234,9 +448,25 @@ export const AppShell: React.FC = () => {
                           }}
                         />
                       )}
+                      {playerTab === 'mi_club' && (
+                        <MiClubView
+                          initialTab={miClubTabState.tab}
+                          tabNonce={miClubTabState.nonce}
+                          onOpenMenu={() => setShowMenu(true)}
+                          onOpenNotifications={openNotifications}
+                          onOpenChat={() => setShowChatSheet(true)}
+                          onOpenChallenges={() => openMatchesSubMode('retos')}
+                          onOpenMatchesModule={(mode) => openMatchesSubMode(mode)}
+                          onOpenAcademyModule={() =>
+                            setPlayerScreen({ type: 'clases', initialTab: 'academia' })
+                          }
+                          onOpenExploreCourts={() => setPlayerScreen({ type: 'explore' })}
+                        />
+                      )}
                       {playerTab === 'partidos' && (
                         <MatchesRankingView
                           initialMode="partidos"
+                          modeNonce={matchesModeNonce}
                           onOpenMenu={() => setShowMenu(true)}
                           onOpenNotifications={openNotifications}
                           onOpenChat={() => setShowChatSheet(true)}
@@ -256,6 +486,10 @@ export const AppShell: React.FC = () => {
                           onOpenMenu={() => setShowMenu(true)}
                           onOpenNotifications={openNotifications}
                           onOpenChat={() => setShowChatSheet(true)}
+                          onOpenMiClub={(initialTab) => openMiClub(initialTab)}
+                          onOpenClubServices={(initialTab) =>
+                            setPlayerScreen({ type: 'clubServices', initialTab })
+                          }
                         />
                       )}
                     </>
@@ -300,16 +534,8 @@ export const AppShell: React.FC = () => {
               className="shrink-0 z-30 w-full bg-[#16233B] text-white border-t border-white/10 pb-safe"
             >
               {currentUser.rol === 'jugador' && (
-                <div className="grid grid-cols-5 h-16 items-center">
-                  {(
-                    [
-                      { id: 'inicio', label: 'Inicio', icon: Home },
-                      { id: 'reservas', label: 'Reservas', icon: Calendar },
-                      { id: 'partidos', label: 'Partidos', icon: Trophy },
-                      { id: 'comunidad', label: 'Comunidad', icon: Users },
-                      { id: 'perfil', label: 'Perfil', icon: User },
-                    ] as const
-                  ).map((item) => {
+                <div className="grid grid-cols-6 h-16 items-center px-0.5">
+                  {PLAYER_PRIMARY_NAV.map((item) => {
                     const Icon = item.icon;
                     const active = playerScreen.type === 'tab' && playerTab === item.id;
                     return (
@@ -317,12 +543,15 @@ export const AppShell: React.FC = () => {
                         key={item.id}
                         type="button"
                         onClick={() => navigatePlayerTab(item.id)}
-                        className={`flex flex-col items-center justify-center gap-1 min-h-[44px] cursor-pointer transition ${
+                        aria-current={active ? 'page' : undefined}
+                        className={`flex flex-col items-center justify-center gap-1 min-h-[44px] cursor-pointer transition px-0.5 ${
                           active ? 'text-[#B6E22E]' : 'text-white/75 hover:text-white'
                         }`}
                       >
-                        <Icon className="w-5 h-5" />
-                        <span className="text-[10.5px] font-bold leading-none">{item.label}</span>
+                        <Icon className="w-[18px] h-[18px]" />
+                        <span className="text-[9.5px] sm:text-[10.5px] font-bold leading-none whitespace-nowrap">
+                          {item.label}
+                        </span>
                       </button>
                     );
                   })}
@@ -517,6 +746,53 @@ export const AppShell: React.FC = () => {
                       ))}
                     </select>
                   </div>
+
+                  {currentUser.rol === 'jugador' && (
+                    <div>
+                      <p className="text-[11px] font-bold text-slate-400 uppercase mb-2">
+                        Accesos rápidos · Jugador
+                      </p>
+                      <div className="space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openMiClub('resumen');
+                            setShowMenu(false);
+                          }}
+                          className="w-full rounded-xl bg-[#F4F6F9] hover:bg-slate-200 px-3.5 py-2 text-left text-xs font-bold text-[#1E2B45] cursor-pointer"
+                        >
+                          Mi Club (Panel deportivo personal)
+                        </button>
+                        {isModuleEnabled('marcador_personal') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              openMiClub('marcador');
+                              setShowMenu(false);
+                            }}
+                            className="w-full rounded-xl bg-[#F4F6F9] hover:bg-slate-200 px-3.5 py-2 text-left text-xs font-bold text-[#1E2B45] cursor-pointer"
+                          >
+                            Marcador en cancha
+                          </button>
+                        )}
+                        {(isModuleEnabled('membresias') ||
+                          isModuleEnabled('monedero') ||
+                          isModuleEnabled('servicios_club') ||
+                          isModuleEnabled('marketplace')) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPlayerScreen({ type: 'clubServices', initialTab: 'membresias' });
+                              setShowMenu(false);
+                            }}
+                            className="w-full rounded-xl bg-[#F4F6F9] hover:bg-slate-200 px-3.5 py-2 text-left text-xs font-bold text-[#1E2B45] cursor-pointer"
+                          >
+                            Membresías, Tienda y Servicios
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   <PWAInstallButton />
                 </div>

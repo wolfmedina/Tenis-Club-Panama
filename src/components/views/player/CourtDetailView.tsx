@@ -14,6 +14,7 @@ import {
   Wifi,
   ChevronRight,
   AlertTriangle,
+  Bell,
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { DEMO_DATES, TIME_SLOTS } from '../../../data/seedData';
@@ -48,7 +49,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
   onOpenChat,
   onProceedCheckout,
 }) => {
-  const { state } = useApp();
+  const { state, isModuleEnabled, joinCourtWaitlist } = useApp();
   const sede = state.sedes.find((s) => s.id === sedeId) || state.sedes[0];
   const sedeCanchas = useMemo(
     () => state.canchas.filter((c) => c.sedeId === sede.id),
@@ -65,6 +66,9 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
   const [modalidad, setModalidad] = useState<Modality>('Dobles');
   const [selectedTime, setSelectedTime] = useState<string>('');
   const [slideIdx, setSlideIdx] = useState(0);
+  const [showWaitlistForm, setShowWaitlistForm] = useState(false);
+  const [waitDesde, setWaitDesde] = useState('18:00');
+  const [waitHasta, setWaitHasta] = useState('21:00');
 
   const selectedCancha =
     sedeCanchas.find((c) => c.id === selectedCanchaId) || sedeCanchas[0];
@@ -407,6 +411,83 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
             <span>Reservar ahora</span>
             <ChevronRight className="w-4 h-4" />
           </button>
+
+          {isModuleEnabled('lista_espera', sede.id) && (
+            <div className="mt-3 rounded-2xl bg-[#F4F6F9] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs">
+                  <span className="font-extrabold text-[#1E2B45] flex items-center gap-1.5">
+                    <Bell className="w-3.5 h-3.5 text-[#5E8210]" />
+                    Lista de espera para esta sede
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Te avisaremos si se libera una cancha en tu rango horario (sin cobro previo).
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowWaitlistForm((v) => !v)}
+                  className="shrink-0 rounded-xl bg-white border border-slate-200 px-3 py-1.5 text-[11px] font-extrabold text-[#273758] cursor-pointer"
+                >
+                  {showWaitlistForm ? 'Ocultar' : 'Anotarme'}
+                </button>
+              </div>
+              {showWaitlistForm && (
+                <div className="pt-2 border-t border-slate-200 space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        Desde
+                      </label>
+                      <select
+                        value={waitDesde}
+                        onChange={(e) => setWaitDesde(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                      >
+                        {TIME_SLOTS.map((t) => (
+                          <option key={t} value={t}>
+                            {formatHour12(t)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        Hasta
+                      </label>
+                      <select
+                        value={waitHasta}
+                        onChange={(e) => setWaitHasta(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                      >
+                        {TIME_SLOTS.map((t) => (
+                          <option key={t} value={t}>
+                            {formatHour12(t)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = joinCourtWaitlist({
+                        sedeId: sede.id,
+                        canchaId: selectedCancha?.id,
+                        fecha: selectedDate,
+                        horaDesde: waitDesde,
+                        horaHasta: waitHasta,
+                      });
+                      if (res.ok) setShowWaitlistForm(false);
+                    }}
+                    className="w-full rounded-xl bg-[#273758] py-2 text-xs font-extrabold text-white cursor-pointer"
+                  >
+                    Confirmar aviso en lista de espera ({selectedDate})
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

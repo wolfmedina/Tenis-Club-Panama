@@ -5,6 +5,37 @@ export type SkillLevel = 'Principiante' | 'Intermedio' | 'Avanzado' | 'Pro';
 export type Modality = 'Individual' | 'Dobles' | 'Dobles mixto';
 export type SurfaceType = 'Dura (Hard Court)' | 'Arcilla' | 'Césped Sintético';
 
+export type EditionPlan = 'essential' | 'plus';
+
+export type AppModuleId =
+  | 'partidos_ranking'
+  | 'comunidad_basica'
+  | 'clases'
+  | 'mi_club'
+  | 'marcador_personal'
+  | 'lista_espera'
+  | 'compatibilidad'
+  | 'analitica'
+  | 'retos'
+  | 'marcador_vivo'
+  | 'gamificacion'
+  | 'torneos'
+  | 'ligas'
+  | 'academia'
+  | 'tennis_coach'
+  | 'actualidad'
+  | 'comunidad_plus'
+  | 'membresias'
+  | 'monedero'
+  | 'marketplace'
+  | 'servicios_club'
+  | 'patrocinios';
+
+export interface DisponibilidadDeclarada {
+  dias: string[]; // ['Lun', 'Mié', 'Vie', 'Sáb']
+  franjas: string[]; // ['Mañana (06-11)', 'Tarde (12-17)', 'Noche (18-22)']
+}
+
 export interface Usuario {
   id: string;
   nombre: string;
@@ -29,6 +60,18 @@ export interface Usuario {
   avatarUrl?: string;
   pushHabilitado: boolean;
   recordatoriosFrecuencia: 'diario' | 'semanal' | 'desactivado';
+  // Essential & Plus profile extensions
+  disponibilidad?: DisponibilidadDeclarada;
+  preferenciasModalidad?: Modality[];
+  perfilPublico?: boolean;
+  mostrarEnBuscador?: boolean;
+  silenciarLogros?: boolean;
+  amigosIds?: string[];
+  seguidoresIds?: string[];
+  siguiendoIds?: string[];
+  bloqueadosIds?: string[];
+  favoritosPro?: string[];
+  membresiaActivaId?: string;
 }
 
 export interface Organizacion {
@@ -39,6 +82,10 @@ export interface Organizacion {
   activa: boolean;
   planComercial: 'Básico' | 'Club Pro' | 'Institucional';
   comisionPct: number;
+  planEdicion: EditionPlan;
+  modulosHabilitados: Record<AppModuleId, boolean>;
+  colorAcento?: string;
+  esPublicaAutorizada?: boolean;
 }
 
 export interface Sede {
@@ -104,7 +151,7 @@ export type PagoEstado =
   | 'Devolución pendiente'
   | 'Devuelto';
 
-export type PaymentMethod = 'Tarjeta' | 'Yappy' | 'Apple Pay' | 'PayPal';
+export type PaymentMethod = 'Tarjeta' | 'Yappy' | 'Apple Pay' | 'PayPal' | 'Monedero Demo';
 
 export interface Reserva {
   id: string;
@@ -121,12 +168,28 @@ export interface Reserva {
   asistenciaValidada: boolean;
   precioCancha: number;
   cargoServicio: number;
+  descuentoMembresia?: number;
   totalPagado: number;
   metodoPago: PaymentMethod;
   pagoEstado: PagoEstado;
   creadaEn: string;
-  tipoOrigen: 'Jugador' | 'Manual Admin' | 'Planificación';
+  expiraHoldEn?: string;
+  tipoOrigen: 'Jugador' | 'Manual Admin' | 'Planificación' | 'Reto' | 'Torneo';
   notas?: string;
+}
+
+export interface EsperaCancha {
+  id: string;
+  sedeId: string;
+  canchaId?: string;
+  fecha: string;
+  horaDesde: string;
+  horaHasta: string;
+  usuarioId: string;
+  estado: 'Activa' | 'Turno disponible' | 'Reclamada' | 'Expirada' | 'Cancelada';
+  slotDisponible?: string;
+  expiraReclamoTexto?: string;
+  creadaEn: string;
 }
 
 export interface BloqueoCancha {
@@ -227,7 +290,7 @@ export interface Instructor {
   proximaSlotTexto: string;
   verificado: boolean;
   avatarSeed: string;
-  horariosDisponibles: string[]; // ["07:00", "09:00", "16:00", "18:00", "19:30"]
+  horariosDisponibles: string[];
 }
 
 export interface ClaseProgramada {
@@ -259,6 +322,8 @@ export interface PartidoResultado {
   categoria: RankingCategory;
   equipoAIds: string[]; // jugador 1 (y 2 en dobles)
   equipoBIds: string[];
+  equipoANombresExternos?: string[];
+  equipoBNombresExternos?: string[];
   marcadorSets: string; // ej. "6-4, 3-6, 7-5"
   ganadorEquipo: 'A' | 'B';
   estado: ResultadoEstado;
@@ -266,6 +331,411 @@ export interface PartidoResultado {
   deltaEloA?: number;
   reportadoPorId: string;
   motivoDisputa?: string;
+  // Extended E02 / P02 / P03 / P07 / P08 fields
+  superficie?: SurfaceType;
+  duracionMin?: number;
+  esExternoNoVerificado?: boolean;
+  notaPrivada?: string;
+  reservaVinculadaId?: string;
+  retoId?: string;
+  torneoId?: string;
+  ligaId?: string;
+  auditEdiciones?: string[];
+}
+
+export interface EventoPersonal {
+  id: string;
+  usuarioId: string;
+  titulo: string;
+  fecha: string;
+  horaInicio: string;
+  duracionMin: number;
+  sedeId?: string;
+  tipo: 'Entrenamiento' | 'Partido externo' | 'Físico' | 'Otro';
+  notas?: string;
+}
+
+export interface ObjetivoDeportivo {
+  id: string;
+  usuarioId: string;
+  titulo: string;
+  tipo: 'partidos' | 'horas' | 'entrenamientos';
+  periodo: 'semanal' | 'mensual';
+  meta: number;
+  estado: 'Activo' | 'Pausado' | 'Completado' | 'Cerrado';
+  fechaInicio: string;
+}
+
+export interface Equipamiento {
+  id: string;
+  usuarioId: string;
+  marca: string;
+  modelo: string;
+  tipoCuerda: string;
+  tensionValor: number;
+  tensionUnidad: 'lb' | 'kg';
+  fechaEncordado: string;
+  intervaloRevisionHoras: number;
+  horasUso: number;
+  calzado?: string;
+  superficiePrincipal?: SurfaceType;
+  mantenimientoHistorial?: { fecha: string; detalle: string; costo?: number }[];
+  archivada?: boolean;
+}
+
+export interface LogroDesbloqueado {
+  id: string;
+  usuarioId: string;
+  codigo: string;
+  titulo: string;
+  descripcion: string;
+  categoria: 'Essential' | 'Plus';
+  regla: string;
+  fecha: string;
+}
+
+export interface EventoPunto {
+  id: string;
+  secuencia: number;
+  equipo: 'A' | 'B';
+  resumen: string;
+  marcadorTexto: string;
+  hora: string;
+}
+
+export interface MarcadorPartido {
+  id: string;
+  creadorId: string;
+  sedeId: string;
+  modalidad: 'Individual' | 'Dobles';
+  equipoANombre: string;
+  equipoBNombre: string;
+  equipoAId?: string;
+  equipoBId?: string;
+  mejorDeSets: 1 | 3;
+  conTieBreak: boolean;
+  superTieBreakUltimoSet: boolean;
+  estado: 'En curso' | 'Pausado' | 'Finalizado';
+  setsA: number[];
+  setsB: number[];
+  juegosA: number;
+  juegosB: number;
+  puntosA: number;
+  puntosB: number;
+  tieBreakActivo: boolean;
+  ganadorEquipo?: 'A' | 'B';
+  historialPuntos: EventoPunto[];
+  enVivoPublico: boolean;
+  enlaceDemoToken?: string;
+  restringidoMenores: boolean;
+  guardadoComoResultado?: boolean;
+}
+
+// Plus Entities
+export interface PreferenciaCompatibilidad {
+  usuarioId: string;
+  pesoNivel: number;
+  pesoDisponibilidad: number;
+  pesoUbicacion: number;
+  pesoModalidad: number;
+  pesoAsistencia: number;
+}
+
+export interface RetoCompetitivo {
+  id: string;
+  retadorId: string;
+  retadoId: string;
+  sedeId: string;
+  modalidad: 'Individual' | 'Dobles';
+  tipo: 'Competitivo' | 'Amistoso';
+  reglas: string;
+  fechaPropuesta: string;
+  horaPropuesta: string;
+  venceTexto: string;
+  estado: 'Enviado' | 'Aceptado' | 'Rechazado' | 'Vencido' | 'Programado' | 'Finalizado' | 'Disputado';
+  reservaId?: string;
+  partidoId?: string;
+}
+
+export interface PartidoTorneo {
+  id: string;
+  ronda: 'Cuartos' | 'Semifinal' | 'Final' | 'Grupo';
+  orden: number;
+  jugadorAId?: string;
+  jugadorBId?: string;
+  ganadorId?: string;
+  marcadorSets?: string;
+  canchaId?: string;
+  fecha?: string;
+  hora?: string;
+  estado: 'Pendiente' | 'Programado' | 'Finalizado' | 'Disputado';
+  partidoResultadoId?: string;
+}
+
+export interface Torneo {
+  id: string;
+  sedeId: string;
+  nombre: string;
+  categoria: RankingCategory;
+  modalidad: 'Individual' | 'Dobles';
+  formato: 'Eliminación directa' | 'Grupos' | 'Grupos + Eliminación';
+  fechaInicio: string;
+  cupoMax: number;
+  tarifaDemo: number;
+  reglas: string;
+  estado: 'Abierto' | 'En curso' | 'Finalizado';
+  inscritosIds: string[];
+  listaEsperaIds: string[];
+  cabezasSerieIds: string[];
+  partidos: PartidoTorneo[];
+}
+
+export interface LigaPosicion {
+  usuarioId: string;
+  puntos: number;
+  jugados: number;
+  ganados: number;
+  perdidos: number;
+  posicion: number;
+}
+
+export interface Liga {
+  id: string;
+  organizacionId: string;
+  nombre: string;
+  temporada: string;
+  tipo: 'Liga' | 'Ladder' | 'Interclubes';
+  categoria: RankingCategory;
+  division: string;
+  reglasReto: string;
+  ventanaRespuestaHoras: number;
+  posiciones: LigaPosicion[];
+  equiposInterclub?: {
+    id: string;
+    nombre: string;
+    sedeId: string;
+    jugadoresIds: string[];
+    puntos: number;
+  }[];
+  partidosProcesadosIds: string[];
+}
+
+export interface EjercicioAcademia {
+  id: string;
+  nombre: string;
+  foco: string;
+  duracionMin: number;
+  videoDemoUrl?: string;
+  completado: boolean;
+}
+
+export interface PlanEntrenamiento {
+  id: string;
+  instructorId: string;
+  alumnoId: string;
+  titulo: string;
+  nivel: SkillLevel;
+  objetivo: string;
+  ejercicios: EjercicioAcademia[];
+  asistenciaCount: number;
+  retroalimentacion: string;
+  actualizadoEn: string;
+}
+
+export interface ReglaCoach {
+  id: string;
+  codigo: string;
+  titulo: string;
+  descripcionRegla: string;
+  activa: boolean;
+}
+
+export interface ContenidoEditorial {
+  id: string;
+  titulo: string;
+  categoria: 'ATP / WTA' | 'Grand Slam' | 'Nacional' | 'Local' | 'Reglas';
+  fecha: string;
+  fuente: string;
+  resumen: string;
+  enlaceOficial: string;
+  esDatoDemoFicticio: boolean;
+}
+
+export interface PublicacionFeed {
+  id: string;
+  autorId: string;
+  sedeId?: string;
+  texto: string;
+  fotoUrl?: string;
+  partidoVinculadoId?: string;
+  visibilidad: 'Pública' | 'Club' | 'Solo amigos';
+  reaccionesIds: string[];
+  comentarios: { id: string; autorId: string; texto: string; fechaTexto: string }[];
+  reportadaPorIds: string[];
+  ocultaPorModeracion?: boolean;
+  fechaTexto: string;
+}
+
+export interface MembresiaPlan {
+  id: string;
+  organizacionId: string;
+  nombre: string;
+  tipo: 'Individual' | 'Familiar';
+  precioMensual: number;
+  descuentoReservaPct: number;
+  pasesInvitadoMes: number;
+  descripcion: string;
+}
+
+export interface MembresiaUsuario {
+  id: string;
+  usuarioId: string;
+  planId: string;
+  estado: 'Activa' | 'Vencida' | 'Suspendida';
+  vigenciaHasta: string;
+  invitadosRestantes: number;
+  dependientesNombres: string[];
+}
+
+export interface BonoClase {
+  id: string;
+  usuarioId: string;
+  paquete: 5 | 10 | 20;
+  sesionesTotales: number;
+  sesionesUsadas: number;
+  estado: 'Activo' | 'Agotado' | 'Reembolsado';
+  fechaCompra: string;
+}
+
+export interface MovimientoCredito {
+  id: string;
+  usuarioId: string;
+  tipo: 'Recarga demo' | 'Consumo' | 'Reverso' | 'Ajuste';
+  monto: number;
+  concepto: string;
+  fecha: string;
+}
+
+export interface MovimientoPuntos {
+  id: string;
+  usuarioId: string;
+  puntos: number;
+  concepto: string;
+  fecha: string;
+  expira: string;
+}
+
+export interface CanjeBeneficio {
+  id: string;
+  usuarioId: string;
+  beneficioId: string;
+  titulo: string;
+  costoPuntos: number;
+  codigo: string;
+  canjeadoEn: string;
+  usado: boolean;
+}
+
+export interface AnuncioMarketplace {
+  id: string;
+  vendedorId: string;
+  sedeId: string;
+  titulo: string;
+  categoria: 'Raquetas' | 'Calzado' | 'Accesorios';
+  modalidad: 'Venta' | 'Intercambio';
+  precio: number;
+  estadoArticulo: string;
+  descripcion: string;
+  fotoUrl: string;
+  favoritosIds: string[];
+  estadoPublicacion: 'Activo' | 'Moderado' | 'Cerrado';
+  reportadoPorIds: string[];
+  mensajesContacto: { id: string; autorId: string; texto: string; hora: string }[];
+}
+
+export interface ProductoTienda {
+  id: string;
+  sedeId: string;
+  nombre: string;
+  categoria: string;
+  precio: number;
+  variantes: string[];
+  stock: number;
+  fotoUrl: string;
+}
+
+export interface PedidoTienda {
+  id: string;
+  usuarioId: string;
+  sedeId: string;
+  items: { productoId: string; nombre: string; variante: string; cantidad: number; subtotal: number }[];
+  total: number;
+  estado: 'Confirmado (Demo)' | 'Entregado' | 'Cancelado';
+  fecha: string;
+}
+
+export interface RecursoAlquiler {
+  id: string;
+  sedeId: string;
+  nombre: string;
+  tipo: 'Raqueta' | 'Máquina lanzapelotas' | 'Accesorios';
+  precioHora: number;
+  stockTotal: number;
+}
+
+export interface ReservaAlquiler {
+  id: string;
+  recursoId: string;
+  sedeId: string;
+  usuarioId: string;
+  fecha: string;
+  horaInicio: string;
+  cantidad: number;
+  total: number;
+  estado: 'Reservado' | 'Entregado' | 'Devuelto';
+}
+
+export interface ItemCafeteria {
+  id: string;
+  sedeId: string;
+  nombre: string;
+  categoria: string;
+  precio: number;
+  disponible: boolean;
+}
+
+export interface PedidoCafeteria {
+  id: string;
+  sedeId: string;
+  usuarioId: string;
+  items: { itemId: string; nombre: string; cantidad: number; subtotal: number }[];
+  total: number;
+  estado: 'En preparación (Demo)' | 'Entregado';
+  fecha: string;
+}
+
+export interface ConvenioComercial {
+  id: string;
+  marca: string;
+  beneficio: string;
+  vigencia: string;
+  codigoDemo: string;
+  activo: boolean;
+}
+
+export interface CampanaPatrocinio {
+  id: string;
+  marca: string;
+  titulo: string;
+  ubicacion: 'Home' | 'Ranking' | 'Torneos' | 'Tienda';
+  sedeObjetivoId?: string;
+  categoriaObjetivo?: RankingCategory;
+  vigencia: string;
+  enlaceDemo: string;
+  impresiones: number;
+  clics: number;
+  activa: boolean;
+  excluyeMenores: boolean;
 }
 
 export interface IncidenciaMantenimiento {
@@ -284,7 +754,17 @@ export interface Notificacion {
   usuarioId: string; // 'ALL' o id específico
   titulo: string;
   mensaje: string;
-  categoria: 'Reserva' | 'Clima' | 'Comunidad' | 'Clase' | 'Ranking' | 'Sistema';
+  categoria:
+    | 'Reserva'
+    | 'Clima'
+    | 'Comunidad'
+    | 'Clase'
+    | 'Ranking'
+    | 'Sistema'
+    | 'Espera'
+    | 'Equipamiento'
+    | 'Logro'
+    | 'Reto';
   leida: boolean;
   fechaTexto: string;
 }
@@ -309,14 +789,53 @@ export interface AppState {
   sedes: Sede[];
   canchas: Cancha[];
   reservas: Reserva[];
+  esperasCancha: EsperaCancha[];
   bloqueos: BloqueoCancha[];
   convocatorias: Convocatoria[];
   planificaciones: PlanificacionGrupo[];
   instructores: Instructor[];
   clases: ClaseProgramada[];
   partidos: PartidoResultado[];
+  eventosPersonales: EventoPersonal[];
+  objetivos: ObjetivoDeportivo[];
+  equipamiento: Equipamiento[];
+  logros: LogroDesbloqueado[];
+  marcadores: MarcadorPartido[];
+  preferenciasCompatibilidad: PreferenciaCompatibilidad[];
+  retos: RetoCompetitivo[];
+  torneos: Torneo[];
+  ligas: Liga[];
+  planesAcademia: PlanEntrenamiento[];
+  reglasCoach: ReglaCoach[];
+  contenidosActualidad: ContenidoEditorial[];
+  publicacionesFeed: PublicacionFeed[];
+  membresiaPlanes: MembresiaPlan[];
+  membresiasUsuario: MembresiaUsuario[];
+  bonosClase: BonoClase[];
+  movimientosCredito: MovimientoCredito[];
+  movimientosPuntos: MovimientoPuntos[];
+  canjesBeneficio: CanjeBeneficio[];
+  anunciosMarketplace: AnuncioMarketplace[];
+  productosTienda: ProductoTienda[];
+  pedidosTienda: PedidoTienda[];
+  recursosAlquiler: RecursoAlquiler[];
+  reservasAlquiler: ReservaAlquiler[];
+  itemsCafeteria: ItemCafeteria[];
+  pedidosCafeteria: PedidoCafeteria[];
+  conveniosComerciales: ConvenioComercial[];
+  campanasPatrocinio: CampanaPatrocinio[];
   incidencias: IncidenciaMantenimiento[];
   notificaciones: Notificacion[];
   auditoria: AuditoriaEntry[];
   patrociniosActivos: { id: string; marca: string; ubicacion: string; activo: boolean }[];
 }
+
+export interface IntegracionEstado {
+  id: string;
+  nombre: string;
+  categoria: string;
+  estado: 'No conectado · Adaptador demo' | 'Activo (Demo)';
+  contrato: string;
+  descripcion: string;
+}
+

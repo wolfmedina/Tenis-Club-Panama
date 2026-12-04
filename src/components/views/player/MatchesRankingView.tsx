@@ -1,24 +1,32 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Award,
   CheckCircle2,
   Crown,
+  GitBranch,
   GraduationCap,
   Info,
   Plus,
   ShieldCheck,
+  Swords,
+  Timer,
   Trophy,
   Users,
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+import { DEMO_DATES } from '../../../data/seedData';
 import type { RankingCategory } from '../../../types/tennis';
 import { getLeaderboard } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
 import { PlayerAvatar } from '../../VisualAssets';
+import { MatchShareButton, ScoreboardPanel } from './ScoreboardModal';
+
+type MatchesMode = 'ranking' | 'partidos' | 'retos' | 'torneos' | 'ligas' | 'marcador';
 
 interface MatchesRankingViewProps {
-  initialMode?: 'ranking' | 'partidos';
+  initialMode?: MatchesMode;
+  modeNonce?: number;
   onBack?: () => void;
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
@@ -27,6 +35,7 @@ interface MatchesRankingViewProps {
 
 export const MatchesRankingView: React.FC<MatchesRankingViewProps> = ({
   initialMode = 'ranking',
+  modeNonce,
   onBack,
   onOpenMenu,
   onOpenNotifications,
@@ -35,12 +44,22 @@ export const MatchesRankingView: React.FC<MatchesRankingViewProps> = ({
   const {
     state,
     currentUser,
+    isModuleEnabled,
     reportMatchResult,
     confirmMatchResult,
     disputeMatchResult,
+    sendChallenge,
+    respondChallenge,
+    completeChallengeMatch,
+    registerInTournament,
+    reportTournamentResult,
+    recordLeagueMatchResult,
   } = useApp();
 
-  const [mode, setMode] = useState<'ranking' | 'partidos'>(initialMode);
+  const [mode, setMode] = useState<MatchesMode>(initialMode);
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode, modeNonce]);
   const [category, setCategory] = useState<RankingCategory>(currentUser.categoria || 'Amateur');
   const [sedeFilter, setSedeFilter] = useState<string>('ALL');
   const [showReportModal, setShowReportModal] = useState(false);
@@ -56,6 +75,19 @@ export const MatchesRankingView: React.FC<MatchesRankingViewProps> = ({
   const [marcador, setMarcador] = useState('6-4, 6-3');
   const [ganador, setGanador] = useState<'A' | 'B'>('A');
   const [sedeId, setSedeId] = useState(state.sedes[0].id);
+
+  // Retos form
+  const [retoRivalId, setRetoRivalId] = useState(rivals[0]?.id || '');
+  const [retoSedeId, setRetoSedeId] = useState(state.sedes[0].id);
+  const [retoFecha, setRetoFecha] = useState(DEMO_DATES[1].iso);
+  const [retoHora, setRetoHora] = useState('18:00');
+  const [retoScore, setRetoScore] = useState('6-4, 6-3');
+
+  // Torneos / Ligas selection
+  const [selectedTorneoId, setSelectedTorneoId] = useState(state.torneos[0]?.id || '');
+  const [leagueWinnerId, setLeagueWinnerId] = useState(currentUser.id);
+  const [leagueLoserId, setLeagueLoserId] = useState(rivals[0]?.id || '');
+  const [leagueScore, setLeagueScore] = useState('6-4, 6-2');
 
   const leaderboard = useMemo(
     () => getLeaderboard(state.usuarios, category, sedeFilter, state.reservas),
@@ -90,41 +122,59 @@ export const MatchesRankingView: React.FC<MatchesRankingViewProps> = ({
         onOpenChat={onOpenChat}
       >
         <div className="pb-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-extrabold text-white flex items-center gap-2">
-                <Trophy className="w-6 h-6 text-[#ACD638]" />
-                <span>{mode === 'ranking' ? 'Ranking' : 'Partidos y resultados'}</span>
-              </h1>
-              <button
-                type="button"
-                onClick={() => setShowEloInfo((v) => !v)}
-                className="text-xs text-white/85 flex items-center gap-1 mt-0.5 cursor-pointer"
-              >
-                <span>Clasificación demo (Elo 1500 · no federativa)</span>
-                <Info className="w-3.5 h-3.5 text-[#ACD638]" />
-              </button>
-            </div>
-            <div className="bg-white/10 p-1 rounded-xl flex gap-1">
-              <button
-                type="button"
-                onClick={() => setMode('ranking')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  mode === 'ranking' ? 'bg-[#B6E22E] text-[#16223B]' : 'text-white'
-                }`}
-              >
-                Ranking
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('partidos')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  mode === 'partidos' ? 'bg-[#B6E22E] text-[#16223B]' : 'text-white'
-                }`}
-              >
-                Partidos
-              </button>
-            </div>
+          <div>
+            <h1 className="text-2xl font-extrabold text-white flex items-center gap-2">
+              <Trophy className="w-6 h-6 text-[#ACD638]" />
+              <span>
+                {mode === 'ranking'
+                  ? 'Ranking'
+                  : mode === 'partidos'
+                    ? 'Partidos y resultados'
+                    : mode === 'retos'
+                      ? 'Retos competitivos'
+                      : mode === 'torneos'
+                        ? 'Torneos del club'
+                        : mode === 'ligas'
+                          ? 'Ligas, Ladder e Interclubes'
+                          : 'Marcador en cancha'}
+              </span>
+            </h1>
+            <button
+              type="button"
+              onClick={() => setShowEloInfo((v) => !v)}
+              className="text-xs text-white/85 flex items-center gap-1 mt-0.5 cursor-pointer"
+            >
+              <span>Clasificación demo (Elo 1500 · no federativa)</span>
+              <Info className="w-3.5 h-3.5 text-[#ACD638]" />
+            </button>
+          </div>
+
+          <div className="mt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {(
+              [
+                { id: 'ranking', label: 'Ranking', enabled: true },
+                { id: 'partidos', label: 'Partidos', enabled: true },
+                { id: 'retos', label: 'Retos', enabled: isModuleEnabled('retos') },
+                { id: 'torneos', label: 'Torneos', enabled: isModuleEnabled('torneos') },
+                { id: 'ligas', label: 'Ligas', enabled: isModuleEnabled('ligas') },
+                { id: 'marcador', label: 'Marcador', enabled: isModuleEnabled('marcador_personal') },
+              ] as const
+            )
+              .filter((t) => t.enabled)
+              .map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setMode(t.id)}
+                  className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
+                    mode === t.id
+                      ? 'bg-[#B6E22E] text-[#16223B]'
+                      : 'bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
           </div>
 
           {showEloInfo && (
@@ -302,7 +352,7 @@ export const MatchesRankingView: React.FC<MatchesRankingViewProps> = ({
               </div>
             </div>
           </>
-        ) : (
+        ) : mode === 'partidos' ? (
           /* Partidos y Resultados */
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -369,15 +419,25 @@ export const MatchesRankingView: React.FC<MatchesRankingViewProps> = ({
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-slate-500">
-                    {sede?.nombre} · {p.fecha} · Ganador: Equipo {p.ganadorEquipo}
-                    {p.eloProcesado && p.deltaEloA !== undefined && (
-                      <span className="text-[#4E7006] font-bold">
-                        {' '}
-                        (Elo +{Math.abs(p.deltaEloA)} aplicado)
-                      </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] text-slate-500">
+                      {sede?.nombre} · {p.fecha} · Ganador: Equipo {p.ganadorEquipo}
+                      {p.eloProcesado && p.deltaEloA !== undefined && (
+                        <span className="text-[#4E7006] font-bold">
+                          {' '}
+                          (Elo +{Math.abs(p.deltaEloA)} aplicado)
+                        </span>
+                      )}
+                    </p>
+                    {p.estado === 'Confirmado' && (
+                      <MatchShareButton
+                        match={p}
+                        usuarios={state.usuarios}
+                        sedeNombre={sede?.nombre || 'Tenis Club Panamá'}
+                        esMenor={currentUser.esMenor}
+                      />
                     )}
-                  </p>
+                  </div>
 
                   {p.motivoDisputa && (
                     <p className="rounded-xl bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700 flex items-center gap-1.5">
@@ -410,6 +470,343 @@ export const MatchesRankingView: React.FC<MatchesRankingViewProps> = ({
                 </div>
               );
             })}
+          </div>
+        ) : mode === 'retos' ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2.5">
+              <h2 className="text-sm font-extrabold text-[#1E2B45] flex items-center gap-1.5">
+                <Swords className="w-4 h-4 text-[#5E8210]" />
+                Lanzar nuevo reto competitivo
+              </h2>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={retoRivalId}
+                  onChange={(e) => setRetoRivalId(e.target.value)}
+                  className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-bold"
+                >
+                  {rivals
+                    .filter((r) => !currentUser.esMenor || r.esMenor)
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.nombre} ({r.elo[r.categoria]} Elo)
+                      </option>
+                    ))}
+                </select>
+                <select
+                  value={retoSedeId}
+                  onChange={(e) => setRetoSedeId(e.target.value)}
+                  className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-bold"
+                >
+                  {state.sedes.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={retoFecha}
+                  onChange={(e) => setRetoFecha(e.target.value)}
+                  className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
+                >
+                  {DEMO_DATES.map((d) => (
+                    <option key={d.iso} value={d.iso}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="time"
+                  value={retoHora}
+                  onChange={(e) => setRetoHora(e.target.value)}
+                  className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  sendChallenge({
+                    retadoId: retoRivalId,
+                    sedeId: retoSedeId,
+                    modalidad: 'Individual',
+                    tipo: 'Competitivo',
+                    reglas: 'Mejor de 3 sets con tie-break',
+                    fechaPropuesta: retoFecha,
+                    horaPropuesta: retoHora,
+                  })
+                }
+                className="w-full rounded-xl bg-[#B6E22E] py-2 text-xs font-extrabold text-[#16223B] cursor-pointer"
+              >
+                Enviar reto
+              </button>
+            </div>
+
+            {state.retos.map((reto) => {
+              const retador = state.usuarios.find((u) => u.id === reto.retadorId);
+              const retado = state.usuarios.find((u) => u.id === reto.retadoId);
+              const sede = state.sedes.find((s) => s.id === reto.sedeId);
+              const amChallenged = reto.retadoId === currentUser.id;
+              return (
+                <div key={reto.id} className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2 text-xs">
+                  <div className="flex justify-between font-extrabold text-[#1E2B45]">
+                    <span>
+                      {retador?.nombre} vs {retado?.nombre}
+                    </span>
+                    <span className="text-[#5E8210]">{reto.estado}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    {sede?.nombre} · {reto.fechaPropuesta} {reto.horaPropuesta} · {reto.reglas}
+                  </p>
+                  {reto.estado === 'Enviado' && amChallenged && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => respondChallenge(reto.id, true)}
+                        className="flex-1 rounded-xl bg-[#B6E22E] py-1.5 font-extrabold text-[#16223B] cursor-pointer"
+                      >
+                        Aceptar reto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => respondChallenge(reto.id, false)}
+                        className="flex-1 rounded-xl border border-rose-200 py-1.5 font-bold text-rose-700 cursor-pointer"
+                      >
+                        Rechazar
+                      </button>
+                    </div>
+                  )}
+                  {reto.estado === 'Aceptado' && (
+                    <div className="flex gap-2 items-center">
+                      <input
+                        type="text"
+                        value={retoScore}
+                        onChange={(e) => setRetoScore(e.target.value)}
+                        className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => completeChallengeMatch(reto.id, retoScore, 'A')}
+                        className="rounded-xl bg-[#273758] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                      >
+                        Cerrar partido
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : mode === 'torneos' ? (
+          <div className="space-y-3">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar">
+              {state.torneos.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSelectedTorneoId(t.id)}
+                  className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer ${
+                    selectedTorneoId === t.id
+                      ? 'bg-[#273758] text-white'
+                      : 'bg-white text-[#1E2B45]'
+                  }`}
+                >
+                  {t.nombre}
+                </button>
+              ))}
+            </div>
+            {(() => {
+              const torneo =
+                state.torneos.find((t) => t.id === selectedTorneoId) || state.torneos[0];
+              if (!torneo) return null;
+              const sede = state.sedes.find((s) => s.id === torneo.sedeId);
+              const enrolled = torneo.inscritosIds.includes(currentUser.id);
+              const waiting = torneo.listaEsperaIds.includes(currentUser.id);
+              const rounds = Array.from(new Set(torneo.partidos.map((p) => p.ronda)));
+              return (
+                <div className="space-y-3">
+                  <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10.5px] font-extrabold text-[#5E8210] uppercase">
+                          {torneo.formato} · {torneo.categoria}
+                        </span>
+                        <h2 className="text-base font-extrabold text-[#1E2B45]">{torneo.nombre}</h2>
+                        <p className="text-xs text-slate-500">
+                          {sede?.nombre} · Inicio {torneo.fechaInicio} · Inscripción demo B/.{' '}
+                          {torneo.tarifaDemo.toFixed(2)}
+                        </p>
+                      </div>
+                      <span className="rounded-lg bg-[#F4F6F9] px-2.5 py-1 text-[10.5px] font-bold text-[#273758]">
+                        {torneo.estado}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">{torneo.reglas}</p>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs font-bold text-[#1E2B45] tabular-nums">
+                        Inscritos: {torneo.inscritosIds.length}/{torneo.cupoMax} · Espera:{' '}
+                        {torneo.listaEsperaIds.length}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={enrolled || waiting}
+                        onClick={() => registerInTournament(torneo.id)}
+                        className={`rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer ${
+                          enrolled
+                            ? 'bg-[#273758] text-white'
+                            : waiting
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-[#B6E22E] text-[#16223B]'
+                        }`}
+                      >
+                        {enrolled ? 'Inscrito' : waiting ? 'En espera' : 'Inscribirme'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {rounds.map((ronda) => (
+                    <div key={ronda} className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 space-y-2">
+                      <h3 className="text-xs font-extrabold text-[#273758] flex items-center gap-1.5">
+                        <GitBranch className="w-3.5 h-3.5 text-[#5E8210]" />
+                        {ronda}
+                      </h3>
+                      {torneo.partidos
+                        .filter((p) => p.ronda === ronda)
+                        .map((m) => {
+                          const jA = state.usuarios.find((u) => u.id === m.jugadorAId);
+                          const jB = state.usuarios.find((u) => u.id === m.jugadorBId);
+                          return (
+                            <div
+                              key={m.id}
+                              className="rounded-xl bg-[#F4F6F9] p-2.5 text-xs space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between font-bold text-[#1E2B45]">
+                                <span>
+                                  {jA?.nombre || 'Por definir'} vs {jB?.nombre || 'Por definir'}
+                                </span>
+                                <span className="font-mono text-[#273758]">
+                                  {m.marcadorSets || m.estado}
+                                </span>
+                              </div>
+                              {m.estado === 'Programado' && m.jugadorAId && m.jugadorBId && (
+                                <div className="flex gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      reportTournamentResult(torneo.id, m.id, m.jugadorAId!, '6-4, 6-3')
+                                    }
+                                    className="flex-1 rounded-lg bg-[#B6E22E] py-1 text-[10.5px] font-extrabold text-[#16223B] cursor-pointer"
+                                  >
+                                    Gana {jA?.nombre.split(' ')[0]}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      reportTournamentResult(torneo.id, m.id, m.jugadorBId!, '6-4, 6-3')
+                                    }
+                                    className="flex-1 rounded-lg bg-[#273758] py-1 text-[10.5px] font-bold text-white cursor-pointer"
+                                  >
+                                    Gana {jB?.nombre.split(' ')[0]}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+        ) : mode === 'ligas' ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-blue-50 border border-blue-200 p-3 text-[11px] text-blue-900">
+              Las tablas de Liga, Ladder e Interclubes usan su propia puntuación y no duplican ni alteran el ranking Elo del club.
+            </div>
+            {state.ligas.map((liga) => (
+              <div key={liga.id} className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase text-[#5E8210]">
+                      {liga.tipo} · {liga.temporada}
+                    </span>
+                    <h3 className="text-sm font-extrabold text-[#1E2B45]">{liga.nombre}</h3>
+                  </div>
+                </div>
+                <div className="divide-y divide-slate-100 text-xs">
+                  {liga.posiciones.map((pos, idx) => {
+                    const usr = state.usuarios.find((u) => u.id === pos.usuarioId);
+                    return (
+                      <div key={pos.usuarioId} className="py-1.5 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-[#273758] w-4">#{idx + 1}</span>
+                          <PlayerAvatar
+                            nombre={usr?.nombre || 'Jugador'}
+                            seed={usr?.avatarSeed}
+                            avatarUrl={usr?.avatarUrl}
+                            size="xs"
+                          />
+                          <span className="font-bold text-[#1E2B45]">{usr?.nombre}</span>
+                        </div>
+                        <span className="font-extrabold tabular-nums text-[#273758]">
+                          {pos.puntos} pts ({pos.ganados}G-{pos.perdidos}P)
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                {liga.posiciones.length >= 2 && (
+                  <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5">
+                    <select
+                      value={leagueWinnerId}
+                      onChange={(e) => setLeagueWinnerId(e.target.value)}
+                      className="flex-1 rounded-xl border border-slate-200 px-2 py-1.5 text-[11px]"
+                    >
+                      {liga.posiciones.map((p) => {
+                        const u = state.usuarios.find((x) => x.id === p.usuarioId);
+                        return (
+                          <option key={p.usuarioId} value={p.usuarioId}>
+                            Gana: {u?.nombre.split(' ')[0]}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <select
+                      value={leagueLoserId}
+                      onChange={(e) => setLeagueLoserId(e.target.value)}
+                      className="flex-1 rounded-xl border border-slate-200 px-2 py-1.5 text-[11px]"
+                    >
+                      {liga.posiciones.map((p) => {
+                        const u = state.usuarios.find((x) => x.id === p.usuarioId);
+                        return (
+                          <option key={p.usuarioId} value={p.usuarioId}>
+                            Pierde: {u?.nombre.split(' ')[0]}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        recordLeagueMatchResult(liga.id, leagueWinnerId, leagueLoserId, leagueScore)
+                      }
+                      className="rounded-xl bg-[#B6E22E] px-2.5 py-1.5 text-[11px] font-extrabold text-[#16223B] cursor-pointer"
+                    >
+                      Registrar
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 flex items-center gap-2 text-xs text-[#273758] font-bold">
+              <Timer className="w-4 h-4 text-[#5E8210]" />
+              Marcador oficial en cancha · Guarda directo en historial al terminar
+            </div>
+            <ScoreboardPanel />
           </div>
         )}
       </div>

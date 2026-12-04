@@ -26,12 +26,19 @@ export const InstructorView: React.FC<InstructorViewProps> = ({
   const {
     state,
     currentUser,
+    isModuleEnabled,
     switchRole,
     toggleClassAttendance,
     createInstructorClass,
     updateInstructorProfile,
+    assignAcademyDrill,
+    toggleDrillCompletion,
+    updateAcademyFeedback,
     logout,
   } = useApp();
+
+  const [newDrillName, setNewDrillName] = useState('Saque abierto + derecha invertida');
+  const [feedbackDrafts, setFeedbackDrafts] = useState<Record<string, string>>({});
 
   const instProfile =
     state.instructores.find((i) => i.usuarioId === currentUser.id) || state.instructores[0];
@@ -228,6 +235,91 @@ export const InstructorView: React.FC<InstructorViewProps> = ({
                 )}
               </div>
             ))}
+
+            {isModuleEnabled('academia') && (
+              <div className="space-y-2.5 pt-2">
+                <h2 className="text-base font-extrabold text-[#1E2B45]">
+                  Academia Digital · Planes asignados
+                </h2>
+                {state.planesAcademia.map((plan) => {
+                  const alumno = state.usuarios.find((u) => u.id === plan.alumnoId);
+                  return (
+                    <div
+                      key={plan.id}
+                      className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-[10.5px] font-extrabold text-[#5E8210] uppercase">
+                            {plan.titulo} · {plan.objetivo}
+                          </span>
+                          <h3 className="text-sm font-extrabold text-[#1E2B45]">
+                            Alumno: {alumno?.nombre || plan.alumnoId}
+                          </h3>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        {plan.ejercicios.map((ej) => (
+                          <button
+                            key={ej.id}
+                            type="button"
+                            onClick={() => toggleDrillCompletion(plan.id, ej.id)}
+                            className="w-full rounded-xl bg-[#F4F6F9] px-3 py-2 text-xs flex items-center justify-between cursor-pointer"
+                          >
+                            <span className="font-semibold text-[#1E2B45]">{ej.nombre}</span>
+                            <span className="font-extrabold text-[#5E8210]">
+                              {ej.completado ? '✓ Hecho' : 'Pendiente'}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={newDrillName}
+                          onChange={(e) => setNewDrillName(e.target.value)}
+                          className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                          placeholder="Nuevo ejercicio..."
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newDrillName.trim()) return;
+                            assignAcademyDrill(plan.id, newDrillName, 'Técnica y control', 20);
+                            setNewDrillName('');
+                          }}
+                          className="rounded-xl bg-[#B6E22E] px-3 py-1.5 text-xs font-extrabold text-[#16223B] cursor-pointer"
+                        >
+                          + Drill
+                        </button>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={feedbackDrafts[plan.id] ?? plan.retroalimentacion}
+                          onChange={(e) =>
+                            setFeedbackDrafts((prev) => ({ ...prev, [plan.id]: e.target.value }))
+                          }
+                          className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateAcademyFeedback(
+                              plan.id,
+                              feedbackDrafts[plan.id] ?? plan.retroalimentacion
+                            )
+                          }
+                          className="rounded-xl bg-[#273758] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                        >
+                          Guardar nota
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
