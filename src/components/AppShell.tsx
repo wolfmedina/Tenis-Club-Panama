@@ -28,6 +28,7 @@ import { AdminMobileView, type AdminTab } from './views/AdminMobileView';
 import { InstructorView, type InstructorTab } from './views/InstructorView';
 import { LoginView } from './views/LoginView';
 import { SuperAdminView, type SuperAdminTab } from './views/SuperAdminView';
+import { AcademyView } from './views/player/AcademyView';
 import { BookingCheckoutView } from './views/player/BookingCheckoutView';
 import { ClassesView } from './views/player/ClassesView';
 import { ClubStoreServicesView } from './views/player/ClubStoreServicesView';
@@ -43,7 +44,7 @@ import { ScoreboardPanel } from './views/player/ScoreboardModal';
 
 type PlayerTab = 'inicio' | 'reservas' | 'mi_club' | 'partidos' | 'comunidad' | 'perfil';
 type MatchesMode = 'ranking' | 'partidos' | 'retos' | 'torneos' | 'ligas' | 'marcador';
-type StoreInitialTab = 'membresias' | 'monedero' | 'tienda' | 'marketplace' | 'servicios';
+type StoreInitialTab = 'membresias' | 'tienda' | 'marketplace';
 type PlayerSubScreen =
   | { type: 'tab' }
   | { type: 'explore'; query?: string }
@@ -59,7 +60,8 @@ type PlayerSubScreen =
         modalidad: Modality;
       };
     }
-  | { type: 'clases'; initialTab?: 'instructores' | 'misclases' | 'academia' }
+  | { type: 'clases'; initialTab?: 'instructores' | 'misclases' }
+  | { type: 'academia' }
   | { type: 'ranking'; mode?: MatchesMode }
   | { type: 'clubServices'; initialTab?: StoreInitialTab }
   | { type: 'marcador' };
@@ -359,6 +361,14 @@ export const AppShell: React.FC = () => {
                       }}
                     />
                   )}
+                  {playerScreen.type === 'academia' && (
+                    <AcademyView
+                      onBack={() => setPlayerScreen({ type: 'tab' })}
+                      onOpenMenu={() => setShowMenu(true)}
+                      onOpenNotifications={openNotifications}
+                      onOpenChat={() => setShowChatSheet(true)}
+                    />
+                  )}
                   {playerScreen.type === 'clases' && (
                     <ClassesView
                       initialTab={playerScreen.initialTab || 'instructores'}
@@ -423,6 +433,7 @@ export const AppShell: React.FC = () => {
                           onOpenClasses={() =>
                             setPlayerScreen({ type: 'clases', initialTab: 'instructores' })
                           }
+                          onOpenAcademy={() => setPlayerScreen({ type: 'academia' })}
                           onOpenRanking={() => openMatchesSubMode('ranking')}
                           onOpenMiClub={(initialTab) => openMiClub(initialTab)}
                           onOpenClubServices={(initialTab) =>
@@ -457,9 +468,7 @@ export const AppShell: React.FC = () => {
                           onOpenChat={() => setShowChatSheet(true)}
                           onOpenChallenges={() => openMatchesSubMode('retos')}
                           onOpenMatchesModule={(mode) => openMatchesSubMode(mode)}
-                          onOpenAcademyModule={() =>
-                            setPlayerScreen({ type: 'clases', initialTab: 'academia' })
-                          }
+                          onOpenAcademyModule={() => setPlayerScreen({ type: 'academia' })}
                           onOpenExploreCourts={() => setPlayerScreen({ type: 'explore' })}
                         />
                       )}

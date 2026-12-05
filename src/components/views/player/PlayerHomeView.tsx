@@ -31,6 +31,7 @@ export interface PlayerHomeNavProps {
   onOpenExplore: (initialQuery?: string) => void;
   onOpenSedeDetail: (sedeId: string, canchaId?: string) => void;
   onOpenClasses: () => void;
+  onOpenAcademy?: () => void;
   onOpenRanking: () => void;
   onOpenMiClub?: (
     initialTab?:
@@ -47,7 +48,7 @@ export interface PlayerHomeNavProps {
       | 'privacidad'
   ) => void;
   onOpenClubServices?: (
-    initialTab?: 'membresias' | 'monedero' | 'tienda' | 'marketplace' | 'servicios'
+    initialTab?: 'membresias' | 'tienda' | 'marketplace'
   ) => void;
   onOpenScoreboard?: () => void;
   onOpenReservationDetail: (reservaId: string) => void;
@@ -61,6 +62,7 @@ export const PlayerHomeView: React.FC<PlayerHomeNavProps> = ({
   onOpenExplore,
   onOpenSedeDetail,
   onOpenClasses,
+  onOpenAcademy,
   onOpenRanking,
   onOpenMiClub,
   onOpenClubServices,
@@ -517,6 +519,25 @@ export const PlayerHomeView: React.FC<PlayerHomeNavProps> = ({
                 <span className="block text-xs font-extrabold truncate">Mi Club</span>
                 <span className="block text-[10px] text-white/75 truncate">
                   Panel personal, metas y equipo
+                </span>
+              </div>
+            </button>
+          )}
+          {onOpenAcademy && isModuleEnabled('academia', activeSede.id) && (
+            <button
+              type="button"
+              onClick={onOpenAcademy}
+              className="rounded-2xl bg-white border border-slate-100 p-3 text-left shadow-sm flex items-center gap-2.5 cursor-pointer hover:border-[#ACD638] transition"
+            >
+              <span className="w-9 h-9 rounded-xl bg-[#ACD638]/20 text-[#273758] flex items-center justify-center shrink-0">
+                <GraduationCap className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-xs font-extrabold text-[#1E2B45] truncate">
+                  Academia Digital
+                </span>
+                <span className="block text-[10px] text-slate-500 truncate">
+                  Escuela ilustrada y lecciones
                 </span>
               </div>
             </button>

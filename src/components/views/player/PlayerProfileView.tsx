@@ -25,7 +25,7 @@ interface PlayerProfileViewProps {
   onOpenNotifications: () => void;
   onOpenChat: () => void;
   onOpenMiClub?: (initialTab?: 'resumen' | 'agenda' | 'metas' | 'companeros' | 'privacidad') => void;
-  onOpenClubServices?: (initialTab?: 'membresias' | 'monedero' | 'tienda') => void;
+  onOpenClubServices?: (initialTab?: 'membresias' | 'tienda' | 'marketplace') => void;
 }
 
 export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
