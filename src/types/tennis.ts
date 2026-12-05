@@ -72,6 +72,29 @@ export interface Usuario {
   bloqueadosIds?: string[];
   favoritosPro?: string[];
   membresiaActivaId?: string;
+  suscripcion?: SuscripcionUsuario;
+  solicitudInstructor?: SolicitudInstructorUsuario;
+}
+
+export interface SuscripcionUsuario {
+  planId: 'free' | 'premium';
+  estado: 'free' | 'active' | 'past_due' | 'expired' | 'canceled';
+  precioMensual: number;
+  complementoInstructor?: boolean;
+  fechaInicio?: string;
+  vigenciaHasta?: string;
+  origen: 'demo' | 'woocommerce';
+}
+
+export interface SolicitudInstructorUsuario {
+  estado: 'ninguna' | 'enviada' | 'en_revision' | 'aprobada_pendiente_pago' | 'activa' | 'rechazada';
+  experienciaAnos?: number;
+  especialidad?: string;
+  tarifaHora?: number;
+  certificaciones?: string;
+  telefonoContacto?: string;
+  motivoRechazo?: string;
+  actualizadaEn?: string;
 }
 
 export interface Organizacion {
@@ -151,7 +174,20 @@ export type PagoEstado =
   | 'Devolución pendiente'
   | 'Devuelto';
 
-export type PaymentMethod = 'Tarjeta' | 'Yappy' | 'Apple Pay' | 'PayPal' | 'Monedero Demo';
+export type DirectPaymentMethod =
+  | 'Transferencia bancaria'
+  | 'Yappy directo'
+  | 'Depósito bancario'
+  | 'Pago en recepción';
+
+export type PaymentMethod =
+  | DirectPaymentMethod
+  | 'Transferencia / Yappy manual'
+  | 'Tarjeta'
+  | 'Yappy'
+  | 'Apple Pay'
+  | 'PayPal'
+  | 'Monedero Demo';
 
 export interface Reserva {
   id: string;
@@ -172,6 +208,8 @@ export interface Reserva {
   totalPagado: number;
   metodoPago: PaymentMethod;
   pagoEstado: PagoEstado;
+  pagoReferencia?: string;
+  comprobanteArchivo?: string;
   creadaEn: string;
   expiraHoldEn?: string;
   tipoOrigen: 'Jugador' | 'Manual Admin' | 'Planificación' | 'Reto' | 'Torneo';

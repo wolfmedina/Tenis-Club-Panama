@@ -70,7 +70,7 @@ export function createInitialState(): AppState {
     currentUserId: 'u_carlos',
     activeSedeId: 'sede_tcp',
     isAuthenticated: false,
-    serviceFeePct: 5,
+    serviceFeePct: 0,
     usuarios: [
       {
         id: 'u_carlos',
@@ -103,7 +103,16 @@ export function createInitialState(): AppState {
         siguiendoIds: ['u_andres', 'u_maria', 'u_sofia'],
         bloqueadosIds: [],
         favoritosPro: ['Carlos Alcaraz (Demo)', 'Iga Swiatek (Demo)'],
-        membresiaActivaId: 'mem_u_carlos',
+        suscripcion: {
+          planId: 'free',
+          estado: 'free',
+          precioMensual: 0,
+          complementoInstructor: false,
+          origen: 'demo',
+        },
+        solicitudInstructor: {
+          estado: 'ninguna',
+        },
       },
       {
         id: 'u_andres',

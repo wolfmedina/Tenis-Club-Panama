@@ -41,6 +41,7 @@ import { MyBookingsView } from './views/player/MyBookingsView';
 import { PlayerHomeView } from './views/player/PlayerHomeView';
 import { PlayerProfileView } from './views/player/PlayerProfileView';
 import { ScoreboardPanel } from './views/player/ScoreboardModal';
+import { SubscriptionPaywallModal } from './SubscriptionPaywallModal';
 
 type PlayerTab = 'inicio' | 'reservas' | 'mi_club' | 'partidos' | 'comunidad' | 'perfil';
 type MatchesMode = 'ranking' | 'partidos' | 'retos' | 'torneos' | 'ligas' | 'marcador';
@@ -122,28 +123,86 @@ export const AppShell: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [showSplash]);
 
+  const [paywallModalState, setPaywallModalState] = useState<{
+    moduleName: string;
+    onUnlock: () => void;
+  } | null>(null);
+  const [showGlobalCoachModal, setShowGlobalCoachModal] = useState(false);
+
+  const isPremiumUser = currentUser.suscripcion?.planId === 'premium';
+
+  const checkPremiumAccess = (moduleName: string, onAuthorized: () => void) => {
+    if (isPremiumUser) {
+      onAuthorized();
+      return true;
+    }
+    setPaywallModalState({
+      moduleName,
+      onUnlock: onAuthorized,
+    });
+    return false;
+  };
+
   const openNotifications = () => {
     setShowNotifs(true);
     markAllNotificationsRead();
   };
 
   const navigatePlayerTab = (tab: PlayerTab) => {
+    if (tab === 'mi_club') {
+      checkPremiumAccess('Mi Club (Panel Deportivo Personal)', () => {
+        setPlayerTab('mi_club');
+        setPlayerScreen({ type: 'tab' });
+      });
+      return;
+    }
+    if (tab === 'partidos') {
+      checkPremiumAccess('Competición y Ranking', () => {
+        setPlayerTab('partidos');
+        setPlayerScreen({ type: 'tab' });
+        setMatchesModeNonce((n) => n + 1);
+      });
+      return;
+    }
     setPlayerTab(tab);
     setPlayerScreen({ type: 'tab' });
-    if (tab === 'partidos') {
-      setMatchesModeNonce((n) => n + 1);
-    }
   };
 
   const openMiClub = (initialTab: MiClubTab = 'resumen') => {
-    setMiClubTabState((prev) => ({ tab: initialTab, nonce: prev.nonce + 1 }));
-    setPlayerTab('mi_club');
-    setPlayerScreen({ type: 'tab' });
+    checkPremiumAccess('Mi Club (Panel Deportivo Personal)', () => {
+      setMiClubTabState((prev) => ({ tab: initialTab, nonce: prev.nonce + 1 }));
+      setPlayerTab('mi_club');
+      setPlayerScreen({ type: 'tab' });
+    });
   };
 
   const openMatchesSubMode = (mode: MatchesMode) => {
-    setMatchesModeNonce((n) => n + 1);
-    setPlayerScreen({ type: 'ranking', mode });
+    checkPremiumAccess('Ranking y Competición', () => {
+      setMatchesModeNonce((n) => n + 1);
+      setPlayerScreen({ type: 'ranking', mode });
+    });
+  };
+
+  const openAcademy = () => {
+    checkPremiumAccess('Academia Digital de Tenis', () => {
+      setPlayerScreen({ type: 'academia' });
+    });
+  };
+
+  const openScoreboard = () => {
+    checkPremiumAccess('Marcador en Cancha', () => {
+      setPlayerScreen({ type: 'marcador' });
+    });
+  };
+
+  const openClubServices = (initialTab?: StoreInitialTab) => {
+    if (initialTab === 'marketplace') {
+      checkPremiumAccess('Marketplace entre Jugadores', () => {
+        setPlayerScreen({ type: 'clubServices', initialTab: 'marketplace' });
+      });
+    } else {
+      setPlayerScreen({ type: 'clubServices', initialTab });
+    }
   };
 
   const userNotifications = state.notificaciones.filter(
@@ -362,12 +421,21 @@ export const AppShell: React.FC = () => {
                     />
                   )}
                   {playerScreen.type === 'academia' && (
-                    <AcademyView
-                      onBack={() => setPlayerScreen({ type: 'tab' })}
-                      onOpenMenu={() => setShowMenu(true)}
-                      onOpenNotifications={openNotifications}
-                      onOpenChat={() => setShowChatSheet(true)}
-                    />
+                    isPremiumUser ? (
+                      <AcademyView
+                        onBack={() => setPlayerScreen({ type: 'tab' })}
+                        onOpenMenu={() => setShowMenu(true)}
+                        onOpenNotifications={openNotifications}
+                        onOpenChat={() => setShowChatSheet(true)}
+                      />
+                    ) : (
+                      <SubscriptionPaywallModal
+                        moduleName="Academia Digital de Tenis"
+                        isOpen={true}
+                        onClose={() => setPlayerScreen({ type: 'tab' })}
+                        onSuccess={() => setPlayerScreen({ type: 'academia' })}
+                      />
+                    )
                   )}
                   {playerScreen.type === 'clases' && (
                     <ClassesView
@@ -379,44 +447,75 @@ export const AppShell: React.FC = () => {
                     />
                   )}
                   {playerScreen.type === 'ranking' && (
-                    <MatchesRankingView
-                      initialMode={playerScreen.mode || 'ranking'}
-                      modeNonce={matchesModeNonce}
-                      onBack={() => setPlayerScreen({ type: 'tab' })}
-                      onOpenMenu={() => setShowMenu(true)}
-                      onOpenNotifications={openNotifications}
-                      onOpenChat={() => setShowChatSheet(true)}
-                    />
-                  )}
-                  {playerScreen.type === 'clubServices' && (
-                    <ClubStoreServicesView
-                      initialTab={playerScreen.initialTab}
-                      onBack={() => setPlayerScreen({ type: 'tab' })}
-                      onOpenMenu={() => setShowMenu(true)}
-                      onOpenNotifications={openNotifications}
-                      onOpenChat={() => setShowChatSheet(true)}
-                    />
-                  )}
-                  {playerScreen.type === 'marcador' && (
-                    <div className="flex flex-col min-h-full bg-[#F4F6F9]">
-                      <HeaderBar
-                        variant="lines"
+                    isPremiumUser ? (
+                      <MatchesRankingView
+                        initialMode={playerScreen.mode || 'ranking'}
+                        modeNonce={matchesModeNonce}
                         onBack={() => setPlayerScreen({ type: 'tab' })}
                         onOpenMenu={() => setShowMenu(true)}
                         onOpenNotifications={openNotifications}
                         onOpenChat={() => setShowChatSheet(true)}
-                      >
-                        <div className="pb-1">
-                          <h1 className="text-2xl font-extrabold text-white">Marcador en cancha</h1>
-                          <p className="text-xs text-white/80">
-                            Conteo punto a punto · Deuce, tie-break y tarjeta compartible
-                          </p>
+                      />
+                    ) : (
+                      <SubscriptionPaywallModal
+                        moduleName="Ranking General y Retos"
+                        isOpen={true}
+                        onClose={() => setPlayerScreen({ type: 'tab' })}
+                        onSuccess={() =>
+                          setPlayerScreen({ type: 'ranking', mode: playerScreen.mode })
+                        }
+                      />
+                    )
+                  )}
+                  {playerScreen.type === 'clubServices' && (
+                    playerScreen.initialTab === 'marketplace' && !isPremiumUser ? (
+                      <SubscriptionPaywallModal
+                        moduleName="Marketplace entre Jugadores"
+                        isOpen={true}
+                        onClose={() => setPlayerScreen({ type: 'tab' })}
+                        onSuccess={() =>
+                          setPlayerScreen({ type: 'clubServices', initialTab: 'marketplace' })
+                        }
+                      />
+                    ) : (
+                      <ClubStoreServicesView
+                        initialTab={playerScreen.initialTab}
+                        onBack={() => setPlayerScreen({ type: 'tab' })}
+                        onOpenMenu={() => setShowMenu(true)}
+                        onOpenNotifications={openNotifications}
+                        onOpenChat={() => setShowChatSheet(true)}
+                      />
+                    )
+                  )}
+                  {playerScreen.type === 'marcador' && (
+                    isPremiumUser ? (
+                      <div className="flex flex-col min-h-full bg-[#F4F6F9]">
+                        <HeaderBar
+                          variant="lines"
+                          onBack={() => setPlayerScreen({ type: 'tab' })}
+                          onOpenMenu={() => setShowMenu(true)}
+                          onOpenNotifications={openNotifications}
+                          onOpenChat={() => setShowChatSheet(true)}
+                        >
+                          <div className="pb-1">
+                            <h1 className="text-2xl font-extrabold text-white">Marcador en cancha</h1>
+                            <p className="text-xs text-white/80">
+                              Conteo punto a punto · Deuce, tie-break y tarjeta compartible
+                            </p>
+                          </div>
+                        </HeaderBar>
+                        <div className="p-4 pb-8">
+                          <ScoreboardPanel />
                         </div>
-                      </HeaderBar>
-                      <div className="p-4 pb-8">
-                        <ScoreboardPanel />
                       </div>
-                    </div>
+                    ) : (
+                      <SubscriptionPaywallModal
+                        moduleName="Marcador en Cancha"
+                        isOpen={true}
+                        onClose={() => setPlayerScreen({ type: 'tab' })}
+                        onSuccess={() => setPlayerScreen({ type: 'marcador' })}
+                      />
+                    )
                   )}
                   {playerScreen.type === 'tab' && (
                     <>
@@ -433,13 +532,11 @@ export const AppShell: React.FC = () => {
                           onOpenClasses={() =>
                             setPlayerScreen({ type: 'clases', initialTab: 'instructores' })
                           }
-                          onOpenAcademy={() => setPlayerScreen({ type: 'academia' })}
+                          onOpenAcademy={openAcademy}
                           onOpenRanking={() => openMatchesSubMode('ranking')}
                           onOpenMiClub={(initialTab) => openMiClub(initialTab)}
-                          onOpenClubServices={(initialTab) =>
-                            setPlayerScreen({ type: 'clubServices', initialTab })
-                          }
-                          onOpenScoreboard={() => openMiClub('marcador')}
+                          onOpenClubServices={(initialTab) => openClubServices(initialTab)}
+                          onOpenScoreboard={openScoreboard}
                           onOpenReservationDetail={(resId) => {
                             setBookingDetailFocus(resId);
                             navigatePlayerTab('reservas');
@@ -460,26 +557,44 @@ export const AppShell: React.FC = () => {
                         />
                       )}
                       {playerTab === 'mi_club' && (
-                        <MiClubView
-                          initialTab={miClubTabState.tab}
-                          tabNonce={miClubTabState.nonce}
-                          onOpenMenu={() => setShowMenu(true)}
-                          onOpenNotifications={openNotifications}
-                          onOpenChat={() => setShowChatSheet(true)}
-                          onOpenChallenges={() => openMatchesSubMode('retos')}
-                          onOpenMatchesModule={(mode) => openMatchesSubMode(mode)}
-                          onOpenAcademyModule={() => setPlayerScreen({ type: 'academia' })}
-                          onOpenExploreCourts={() => setPlayerScreen({ type: 'explore' })}
-                        />
+                        isPremiumUser ? (
+                          <MiClubView
+                            initialTab={miClubTabState.tab}
+                            tabNonce={miClubTabState.nonce}
+                            onOpenMenu={() => setShowMenu(true)}
+                            onOpenNotifications={openNotifications}
+                            onOpenChat={() => setShowChatSheet(true)}
+                            onOpenChallenges={() => openMatchesSubMode('retos')}
+                            onOpenMatchesModule={(mode) => openMatchesSubMode(mode)}
+                            onOpenAcademyModule={openAcademy}
+                            onOpenExploreCourts={() => setPlayerScreen({ type: 'explore' })}
+                          />
+                        ) : (
+                          <SubscriptionPaywallModal
+                            moduleName="Mi Club (Panel Deportivo Personal)"
+                            isOpen={true}
+                            onClose={() => navigatePlayerTab('inicio')}
+                            onSuccess={() => openMiClub(miClubTabState.tab)}
+                          />
+                        )
                       )}
                       {playerTab === 'partidos' && (
-                        <MatchesRankingView
-                          initialMode="partidos"
-                          modeNonce={matchesModeNonce}
-                          onOpenMenu={() => setShowMenu(true)}
-                          onOpenNotifications={openNotifications}
-                          onOpenChat={() => setShowChatSheet(true)}
-                        />
+                        isPremiumUser ? (
+                          <MatchesRankingView
+                            initialMode="partidos"
+                            modeNonce={matchesModeNonce}
+                            onOpenMenu={() => setShowMenu(true)}
+                            onOpenNotifications={openNotifications}
+                            onOpenChat={() => setShowChatSheet(true)}
+                          />
+                        ) : (
+                          <SubscriptionPaywallModal
+                            moduleName="Competición y Ranking"
+                            isOpen={true}
+                            onClose={() => navigatePlayerTab('inicio')}
+                            onSuccess={() => navigatePlayerTab('partidos')}
+                          />
+                        )
                       )}
                       {playerTab === 'comunidad' && (
                         <CommunityView
@@ -496,9 +611,7 @@ export const AppShell: React.FC = () => {
                           onOpenNotifications={openNotifications}
                           onOpenChat={() => setShowChatSheet(true)}
                           onOpenMiClub={(initialTab) => openMiClub(initialTab)}
-                          onOpenClubServices={(initialTab) =>
-                            setPlayerScreen({ type: 'clubServices', initialTab })
-                          }
+                          onOpenClubServices={(initialTab) => openClubServices(initialTab)}
                         />
                       )}
                     </>
@@ -904,6 +1017,15 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
         )}
+        {/* Subscription Paywall Modal (connected to checkPremiumAccess: Mi Club, Academia, Ranking, Marcador, Marketplace) */}
+        <SubscriptionPaywallModal
+          moduleName={paywallModalState?.moduleName || 'Mi Club (Panel Deportivo Personal)'}
+          isOpen={Boolean(paywallModalState)}
+          onClose={() => setPaywallModalState(null)}
+          onSuccess={() => {
+            paywallModalState?.onUnlock();
+          }}
+        />
       </div>
     </div>
   );

@@ -22,6 +22,9 @@ import type {
   PublicacionFeed,
   RankingCategory,
   Reserva,
+  ReservaEstado,
+  PagoEstado,
+  Notificacion,
   RetoCompetitivo,
   Role,
   SkillLevel,
@@ -76,10 +79,14 @@ interface CreateBookingInput {
   modalidad: Modality;
   participantes: string[];
   metodoPago: PaymentMethod;
+  pagoReferencia?: string;
+  comprobanteArchivo?: string;
+  pagoEstado?: PagoEstado;
   simulateFailure?: boolean;
   holdTemporary?: boolean;
   tipoOrigen?: Reserva['tipoOrigen'];
   usuarioIdOverride?: string;
+  notas?: string;
 }
 
 interface AppContextValue {
@@ -349,6 +356,19 @@ interface AppContextValue {
   verifyProUser: (userId: string) => void;
   updateServiceFee: (pct: number) => void;
   togglePatrocinio: (id: string) => void;
+  reviewReservationPayment: (reservaId: string, decision: 'aprobar' | 'rechazar', motivo?: string) => void;
+  subscribePremiumDemo: () => void;
+  cancelSubscriptionDemo: () => void;
+  resetSubscriptionDemo: () => void;
+  submitInstructorApplication: (input: {
+    experienciaAnos: number;
+    especialidad: string;
+    tarifaHora: number;
+    certificaciones?: string;
+    telefonoContacto?: string;
+  }) => void;
+  reviewInstructorApplicationDemo: (decision: 'aprobar' | 'rechazar', motivo?: string) => void;
+  activateInstructorAddonDemo: () => { ok: boolean; error?: string };
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -369,12 +389,26 @@ function mergeWithInitial(parsed: Partial<AppState>, initial: AppState): AppStat
 
   const mergedUsers = (parsed.usuarios || initial.usuarios).map((u) => {
     const seedU = initial.usuarios.find((su) => su.id === u.id);
-    return seedU ? { ...seedU, ...u } : u;
+    const base = seedU ? { ...seedU, ...u } : u;
+    return {
+      ...base,
+      suscripcion: base.suscripcion || seedU?.suscripcion || {
+        planId: 'free',
+        estado: 'free',
+        precioMensual: 0,
+        complementoInstructor: false,
+        origen: 'demo',
+      },
+      solicitudInstructor: base.solicitudInstructor || seedU?.solicitudInstructor || {
+        estado: 'ninguna',
+      },
+    };
   });
 
   return {
     ...initial,
     ...parsed,
+    serviceFeePct: 0, // Zero platform commission enforced
     usuarios: mergedUsers,
     organizaciones: mergedOrgs,
   };
@@ -505,6 +539,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         perfilPublico: true,
         mostrarEnBuscador: true,
         silenciarLogros: false,
+        suscripcion: {
+          planId: 'free',
+          estado: 'free',
+          precioMensual: 0,
+          complementoInstructor: false,
+          origen: 'demo',
+        },
+        solicitudInstructor: {
+          estado: 'ninguna',
+        },
       };
       setState((prev) => ({
         ...prev,
@@ -734,6 +778,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: true, reserva: tempRes };
       }
 
+      const isDirectPayment =
+        input.metodoPago === 'Transferencia bancaria' ||
+        input.metodoPago === 'Yappy directo' ||
+        input.metodoPago === 'Depósito bancario' ||
+        input.metodoPago === 'Pago en recepción' ||
+        input.metodoPago === 'Transferencia / Yappy manual';
+
+      const initialPagoEstado: PagoEstado = isDirectPayment ? 'Pendiente' : (input.pagoEstado || 'Aprobado');
+      const initialReservaEstado: ReservaEstado = isDirectPayment ? 'Temporal' : 'Confirmada';
+
       const newRes: Reserva = {
         id: `res_${Date.now()}`,
         codigo: code,
@@ -745,16 +799,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         duracionMin: input.duracionMin,
         modalidad: input.modalidad,
         participantes: input.participantes.length > 0 ? input.participantes : [currentUser.nombre],
-        estado: 'Confirmada',
+        estado: initialReservaEstado,
         asistenciaValidada: false,
         precioCancha: precioConDescuento,
         cargoServicio,
         descuentoMembresia: descuentoMembresia || undefined,
         totalPagado: totalFinal,
         metodoPago: input.metodoPago,
-        pagoEstado: 'Aprobado',
+        pagoEstado: initialPagoEstado,
+        pagoReferencia: input.pagoReferencia,
+        comprobanteArchivo: input.comprobanteArchivo,
         creadaEn: new Date().toISOString(),
         tipoOrigen: input.tipoOrigen || 'Jugador',
+        notas: input.notas || (isDirectPayment ? `Comprobante enviado (Ref: ${input.pagoReferencia || 'S/R'}). Pendiente de validación administrativa.` : undefined),
       };
 
       const sede = state.sedes.find((s) => s.id === input.sedeId);
@@ -3674,6 +3731,270 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const reviewReservationPayment = useCallback(
+    (reservaId: string, decision: 'aprobar' | 'rechazar', motivo?: string) => {
+      setState((prev) => {
+        const target = prev.reservas.find((r) => r.id === reservaId);
+        if (!target) return prev;
+        const updatedReservas = prev.reservas.map((r) => {
+          if (r.id !== reservaId) return r;
+          if (decision === 'aprobar') {
+            return {
+              ...r,
+              pagoEstado: 'Aprobado' as const,
+              estado: 'Confirmada' as const,
+              notas: 'Pago verificado y aprobado por la administración.',
+            };
+          } else {
+            return {
+              ...r,
+              pagoEstado: 'Rechazado' as const,
+              estado: 'Cancelada' as const,
+              notas: `Comprobante rechazado: ${motivo || 'No se identificó el abono'}. Turno liberado.`,
+            };
+          }
+        });
+
+        const notif: Notificacion = {
+          id: `not_${Date.now()}`,
+          usuarioId: target.usuarioId,
+          titulo:
+            decision === 'aprobar'
+              ? `Reserva confirmada · ${target.codigo}`
+              : `Comprobante no aprobado · ${target.codigo}`,
+          mensaje:
+            decision === 'aprobar'
+              ? `Tu pago para la reserva ${target.codigo} fue validado y la cancha quedó confirmada.`
+              : `El comprobante de la reserva ${target.codigo} fue rechazado (${
+                  motivo || 'Referencia no encontrada'
+                }). Puedes reintentar con un nuevo comprobante.`,
+          categoria: 'Reserva',
+          leida: false,
+          fechaTexto: 'Ahora',
+        };
+
+        return {
+          ...prev,
+          reservas: updatedReservas,
+          notificaciones: [notif, ...prev.notificaciones],
+        };
+      });
+      showToast(
+        decision === 'aprobar' ? 'Reserva aprobada y confirmada' : 'Reserva rechazada',
+        decision === 'aprobar' ? 'success' : 'error'
+      );
+    },
+    [showToast]
+  );
+
+  const subscribePremiumDemo = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      usuarios: prev.usuarios.map((u) => {
+        if (u.id !== prev.currentUserId) return u;
+        return {
+          ...u,
+          suscripcion: {
+            planId: 'premium',
+            estado: 'active',
+            precioMensual: 4.99,
+            complementoInstructor: u.suscripcion?.complementoInstructor || false,
+            fechaInicio: new Date().toISOString(),
+            vigenciaHasta: '2026-12-31',
+            origen: 'demo',
+          },
+        };
+      }),
+      notificaciones: [
+        {
+          id: `not_${Date.now()}`,
+          usuarioId: prev.currentUserId,
+          titulo: '¡Bienvenido a Tenis Club Premium!',
+          mensaje:
+            'Acceso total desbloqueado a Mi Club, Academia, Ranking, Coach, Marcador y Marketplace.',
+          categoria: 'Sistema',
+          leida: false,
+          fechaTexto: 'Ahora',
+        },
+        ...prev.notificaciones,
+      ],
+    }));
+    showToast('¡Suscripción Premium activada exitosamente!');
+  }, [showToast]);
+
+  const resetSubscriptionDemo = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      usuarios: prev.usuarios.map((u) => {
+        if (u.id !== prev.currentUserId) return u;
+        return {
+          ...u,
+          suscripcion: {
+            planId: 'free',
+            estado: 'free',
+            precioMensual: 0,
+            complementoInstructor: false,
+            origen: 'demo',
+          },
+          solicitudInstructor: {
+            estado: 'ninguna',
+          },
+        };
+      }),
+    }));
+    showToast('Suscripción de prueba restablecida a Jugador Free');
+  }, [showToast]);
+
+  const cancelSubscriptionDemo = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      usuarios: prev.usuarios.map((u) => {
+        if (u.id !== prev.currentUserId) return u;
+        return {
+          ...u,
+          suscripcion: {
+            ...(u.suscripcion || {
+              planId: 'free',
+              estado: 'free',
+              precioMensual: 0,
+              origen: 'demo',
+            }),
+            estado: 'canceled',
+          },
+        };
+      }),
+    }));
+    showToast('Cancelación programada al fin del periodo demo');
+  }, [showToast]);
+
+  const submitInstructorApplication = useCallback(
+    (input: {
+      experienciaAnos: number;
+      especialidad: string;
+      tarifaHora: number;
+      certificaciones?: string;
+      telefonoContacto?: string;
+    }) => {
+      setState((prev) => ({
+        ...prev,
+        usuarios: prev.usuarios.map((u) => {
+          if (u.id !== prev.currentUserId) return u;
+          return {
+            ...u,
+            solicitudInstructor: {
+              estado: 'enviada',
+              ...input,
+              actualizadaEn: new Date().toISOString(),
+            },
+          };
+        }),
+      }));
+      showToast('Solicitud de entrenador enviada para revisión');
+    },
+    [showToast]
+  );
+
+  const reviewInstructorApplicationDemo = useCallback(
+    (decision: 'aprobar' | 'rechazar', motivo?: string) => {
+      setState((prev) => ({
+        ...prev,
+        usuarios: prev.usuarios.map((u) => {
+          if (u.id !== prev.currentUserId) return u;
+          const currentSol = u.solicitudInstructor || { estado: 'ninguna' };
+          return {
+            ...u,
+            solicitudInstructor: {
+              ...currentSol,
+              estado: decision === 'aprobar' ? 'aprobada_pendiente_pago' : 'rechazada',
+              motivoRechazo:
+                decision === 'rechazar' ? motivo || 'Documentación incompleta' : undefined,
+              actualizadaEn: new Date().toISOString(),
+            },
+          };
+        }),
+      }));
+      showToast(
+        decision === 'aprobar'
+          ? 'Solicitud aprobada (pendiente de activación de complemento)'
+          : 'Solicitud rechazada',
+        decision === 'aprobar' ? 'success' : 'error'
+      );
+    },
+    [showToast]
+  );
+
+  const activateInstructorAddonDemo = useCallback(() => {
+    let success = false;
+    setState((prev) => {
+      const u = prev.usuarios.find((user) => user.id === prev.currentUserId);
+      if (!u) return prev;
+      if (u.suscripcion?.planId !== 'premium') {
+        return prev;
+      }
+      success = true;
+
+      const exists = prev.instructores.some((inst) => inst.usuarioId === u.id);
+      const updatedInstructores = exists
+        ? prev.instructores
+        : [
+            ...prev.instructores,
+            {
+              id: `inst_${u.id}`,
+              usuarioId: u.id,
+              nombre: u.nombre,
+              titulo: `Entrenador Certificado · ${
+                u.solicitudInstructor?.especialidad || 'Tenis Pro'
+              }`,
+              sedePrincipalId: 'sede_tcp',
+              sedesAutorizadas: ['sede_tcp', 'sede_pacifico', 'sede_balboa'],
+              especialidades: [
+                u.solicitudInstructor?.especialidad || 'Técnica y Táctica',
+                'Adultos y Junior',
+              ],
+              certificaciones: [
+                u.solicitudInstructor?.certificaciones || 'Certificación FPT / PTR (Demo)',
+              ],
+              tiposClase: ['Privadas' as const, 'Grupales' as const],
+              precioBase: u.solicitudInstructor?.tarifaHora || 35,
+              rating: 5.0,
+              resenasCount: 1,
+              disponibleHoy: true,
+              proximaSlotTexto: 'Hoy 16:00',
+              verificado: true,
+              avatarSeed: u.avatarSeed || 'instructor',
+              horariosDisponibles: ['08:00', '10:00', '16:00', '18:00'],
+            },
+          ];
+
+      return {
+        ...prev,
+        instructores: updatedInstructores,
+        usuarios: prev.usuarios.map((user) => {
+          if (user.id !== prev.currentUserId) return user;
+          return {
+            ...user,
+            suscripcion: {
+              ...user.suscripcion!,
+              complementoInstructor: true,
+            },
+            solicitudInstructor: {
+              ...user.solicitudInstructor!,
+              estado: 'activa',
+            },
+          };
+        }),
+      };
+    });
+
+    if (success) {
+      showToast('¡Complemento de Instructor activado! Perfil profesional listo.');
+      return { ok: true };
+    } else {
+      showToast('Debes tener el Plan Premium activo antes de activar el complemento.', 'error');
+      return { ok: false, error: 'Plan Premium requerido' };
+    }
+  }, [showToast]);
+
   const value: AppContextValue = {
     state,
     currentUser,
@@ -3781,6 +4102,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     verifyProUser,
     updateServiceFee,
     togglePatrocinio,
+    reviewReservationPayment,
+    subscribePremiumDemo,
+    cancelSubscriptionDemo,
+    resetSubscriptionDemo,
+    submitInstructorApplication,
+    reviewInstructorApplicationDemo,
+    activateInstructorAddonDemo,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

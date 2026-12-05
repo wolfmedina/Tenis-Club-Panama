@@ -6,7 +6,10 @@ import {
   GraduationCap,
   Info,
   MapPin,
+  MessageSquare,
   Search,
+  Send,
+  Sparkles,
   Star,
   Ticket,
   Users,
@@ -17,6 +20,7 @@ import { DEMO_DATES } from '../../../data/seedData';
 import type { ClaseProgramada, Instructor, PaymentMethod } from '../../../types/tennis';
 import { formatHour12, isInstructorAvailable, isSlotAvailable } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
+import { InstructorApplicationModal } from '../../InstructorApplicationModal';
 import { PlayerAvatar, resolveAvatarPhoto } from '../../VisualAssets';
 
 interface ClassesViewProps {
@@ -57,9 +61,12 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   const [bookFecha, setBookFecha] = useState(DEMO_DATES[0].iso);
   const [bookHora, setBookHora] = useState('');
   const [bookTipo, setBookTipo] = useState<ClaseProgramada['tipo']>('Individual');
-  const [bookMetodo, setBookMetodo] = useState<PaymentMethod>('Tarjeta');
+  const [bookMetodo, setBookMetodo] = useState<PaymentMethod>('Transferencia bancaria');
   const [bookBonoId, setBookBonoId] = useState('');
+  const [bookRef, setBookRef] = useState('');
+  const [bookArchivo, setBookArchivo] = useState('');
   const [bookError, setBookError] = useState('');
+  const [showApplyModal, setShowApplyModal] = useState(false);
 
   const activeBonos = useMemo(
     () =>
@@ -211,6 +218,26 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
       </HeaderBar>
 
       <div className="flex-1 p-4 space-y-4 pb-8">
+        {/* CTA: Coach Application */}
+        <div className="rounded-2xl bg-gradient-to-r from-[#1E2B45] to-[#273758] p-3.5 text-white flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#ACD638] text-[#16223B] flex items-center justify-center shrink-0">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-xs font-extrabold text-white">¿Eres entrenador de tenis?</h4>
+              <p className="text-[10.5px] text-white/80">Aplica para impartir clases sin comisión sobre tus tarifas</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowApplyModal(true)}
+            className="rounded-xl bg-[#B6E22E] hover:bg-[#ACD638] px-3 py-1.5 text-xs font-extrabold text-[#16223B] cursor-pointer shrink-0 transition"
+          >
+            Aplica aquí
+          </button>
+        </div>
+
         {tab === 'instructores' ? (
           <>
             {featured && (
@@ -683,16 +710,96 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
             )}
 
             {!bookBonoId && (
-              <div>
-                <label className="block text-xs font-bold text-[#1E2B45] mb-1">Pago simulado</label>
-                <select
-                  value={bookMetodo}
-                  onChange={(e) => setBookMetodo(e.target.value as PaymentMethod)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              <div className="space-y-3 pt-1">
+                <div>
+                  <label className="block text-xs font-bold text-[#1E2B45] mb-1">
+                    Método de pago directo al instructor
+                  </label>
+                  <select
+                    value={bookMetodo}
+                    onChange={(e) => setBookMetodo(e.target.value as PaymentMethod)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-[#1E2B45]"
+                  >
+                    <option value="Transferencia bancaria">Transferencia bancaria (Banco General)</option>
+                    <option value="Yappy directo">Yappy directo al instructor</option>
+                    <option value="Depósito bancario">Depósito bancario</option>
+                    <option value="Pago en recepción">Pago presencial en cancha</option>
+                  </select>
+                </div>
+
+                <div className="rounded-xl bg-[#F4F6F9] p-3 text-xs space-y-1.5 text-slate-700">
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Instructor receptor:</span>
+                    <strong className="text-[#1E2B45]">{selectedInstructor.nombre}</strong>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Cuenta / Yappy directo:</span>
+                    <strong className="font-mono text-[#273758]">+507 6900-1120 / Banco General</strong>
+                  </div>
+                  <div className="flex justify-between items-center pt-1 border-t border-slate-200">
+                    <span className="font-bold text-[#1E2B45]">Total clase (60 min):</span>
+                    <strong className="text-sm font-extrabold text-[#1E2B45] tabular-nums">
+                      B/. {selectedInstructor.precioBase.toFixed(2)}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-[#1E2B45]">
+                      Referencia del comprobante <span className="text-rose-600">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBookRef(`BG-CL-${Math.floor(100000 + Math.random() * 900000)}`);
+                        setBookArchivo('comprobante_clase_demo.pdf');
+                      }}
+                      className="text-[11px] font-extrabold text-[#5E8210] flex items-center gap-1 underline cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" /> Generar ejemplo
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={bookRef}
+                    onChange={(e) => setBookRef(e.target.value)}
+                    placeholder="Ej. BG-CL-482910 o Ref Yappy 9831"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono font-bold text-[#1E2B45]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#1E2B45] mb-1">
+                    Adjuntar comprobante (imagen o PDF)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) setBookArchivo(file.name);
+                    }}
+                    className="w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-[#273758] file:text-white cursor-pointer"
+                  />
+                  {bookArchivo && (
+                    <p className="text-[11px] font-bold text-emerald-700 mt-1">
+                      ✓ Archivo listo: {bookArchivo}
+                    </p>
+                  )}
+                </div>
+
+                <a
+                  href={`https://wa.me/50769001120?text=${encodeURIComponent(
+                    `Hola ${selectedInstructor.nombre}, adjunto comprobante de pago para la clase de tenis el ${bookFecha} a las ${formatHour12(bookHora || '10:00')} por B/. ${selectedInstructor.precioBase.toFixed(2)} (Ref: ${bookRef || 'PENDIENTE'}). Quedo atento a la confirmación.`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full rounded-xl bg-[#25D366] hover:bg-[#20ba5a] py-2 text-xs font-extrabold text-white flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                 >
-                  <option value="Tarjeta">Tarjeta (B/. {selectedInstructor.precioBase.toFixed(2)})</option>
-                  <option value="Yappy">Yappy (B/. {selectedInstructor.precioBase.toFixed(2)})</option>
-                </select>
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Avisar al instructor por WhatsApp</span>
+                </a>
               </div>
             )}
 
@@ -702,13 +809,17 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedInstructor(null)}
-                className="flex-1 rounded-xl bg-slate-100 py-2.5 text-xs font-bold"
+                className="flex-1 rounded-xl bg-slate-100 py-2.5 text-xs font-bold cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={() => {
+                  if (!bookBonoId && !bookRef.trim()) {
+                    setBookError('Ingresa el número de referencia del comprobante.');
+                    return;
+                  }
                   const res = bookClass({
                     instructorId: selectedInstructor.id,
                     sedeId: bookSedeId,
@@ -724,18 +835,31 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                     setBookError(res.error || 'No disponible');
                   } else {
                     setBookBonoId('');
+                    setBookRef('');
+                    setBookArchivo('');
                     setSelectedInstructor(null);
                     setTab('misclases');
                   }
                 }}
-                className="flex-1 rounded-xl bg-[#B6E22E] py-2.5 text-xs font-extrabold text-[#16223B]"
+                className="flex-1 rounded-xl bg-[#B6E22E] hover:bg-[#ACD638] py-2.5 text-xs font-extrabold text-[#16223B] flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
               >
-                Confirmar clase
+                <Send className="w-3.5 h-3.5" />
+                <span>
+                  {bookBonoId
+                    ? 'Confirmar con bono'
+                    : `Enviar comprobante — B/. ${selectedInstructor.precioBase.toFixed(2)}`}
+                </span>
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Coach Application Modal */}
+      <InstructorApplicationModal
+        isOpen={showApplyModal}
+        onClose={() => setShowApplyModal(false)}
+      />
     </div>
   );
 };
