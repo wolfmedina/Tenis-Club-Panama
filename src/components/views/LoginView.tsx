@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronRight, Eye, EyeOff, Lock, Mail, UserPlus, ArrowLeft } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { Role, SkillLevel } from '../../types/tennis';
+import { VideoAccessButton } from '../VideoAccessButton';
 import { BrandLogo } from '../VisualAssets';
 
 export const LoginView: React.FC = () => {
@@ -100,6 +101,13 @@ export const LoginView: React.FC = () => {
             ? 'Accede a tu cuenta para reservar canchas, unirte a partidos, tomar clases y más.'
             : 'Regístrate para jugar en canchas públicas y privadas de todo Panamá.'}
         </p>
+        <div className="mt-2.5 flex justify-center">
+          <VideoAccessButton
+            locationId="bienvenida"
+            variant="dark-header"
+            bypassOrgModuleCheck
+          />
+        </div>
       </div>
 
       <div className="relative z-10 mt-6">

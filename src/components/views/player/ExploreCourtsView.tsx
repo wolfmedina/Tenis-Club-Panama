@@ -3,6 +3,7 @@ import { Heart, MapPin, Search, Star, Sun, List, Map as MapIcon } from 'lucide-r
 import { useApp } from '../../../context/AppContext';
 import { HeaderBar } from '../../HeaderBar';
 import { filterValidSponsorCampaigns, SponsorAdBanner } from '../../SponsorAdBanner';
+import { VideoAccessButton } from '../../VideoAccessButton';
 import { CourtScene } from '../../VisualAssets';
 
 interface ExploreCourtsViewProps {
@@ -79,6 +80,9 @@ export const ExploreCourtsView: React.FC<ExploreCourtsViewProps> = ({
               <p className="text-xs text-white/80">
                 Instalaciones públicas y privadas en Panamá
               </p>
+              <div className="mt-1.5">
+                <VideoAccessButton locationId="canchas" variant="dark-header" />
+              </div>
             </div>
             <div className="flex items-center bg-white/10 rounded-xl p-1">
               <button

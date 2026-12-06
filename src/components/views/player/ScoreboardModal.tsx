@@ -15,6 +15,7 @@ import {
 import { useApp } from '../../../context/AppContext';
 import type { MarcadorPartido, PartidoResultado } from '../../../types/tennis';
 import { formatCurrentGamePoints, formatMarcadorSetsString } from '../../../utils/plusLogic';
+import { VideoAccessButton } from '../../VideoAccessButton';
 import { BrandLogo } from '../../VisualAssets';
 
 interface ScoreboardViewProps {
@@ -114,13 +115,16 @@ export const ScoreboardPanel: React.FC<ScoreboardViewProps> = ({ onBack }) => {
             Conteo reglamentario punto a punto, tie-break y tarjeta compartible.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowNewForm((v) => !v)}
-          className="rounded-xl bg-[#B6E22E] px-3 py-2 text-xs font-extrabold text-[#16223B] cursor-pointer shrink-0"
-        >
-          {showNewForm ? 'Ver activo' : '+ Nuevo'}
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <VideoAccessButton locationId="marcador" variant="light-card" />
+          <button
+            type="button"
+            onClick={() => setShowNewForm((v) => !v)}
+            className="rounded-xl bg-[#B6E22E] px-3 py-2 text-xs font-extrabold text-[#16223B] cursor-pointer shrink-0"
+          >
+            {showNewForm ? 'Ver activo' : '+ Nuevo'}
+          </button>
+        </div>
       </div>
 
       {showNewForm && (

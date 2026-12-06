@@ -21,6 +21,7 @@ import type { ClaseProgramada, Instructor, PaymentMethod } from '../../../types/
 import { formatHour12, isInstructorAvailable, isSlotAvailable } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
 import { InstructorApplicationModal } from '../../InstructorApplicationModal';
+import { VideoAccessButton } from '../../VideoAccessButton';
 import { PlayerAvatar, resolveAvatarPhoto } from '../../VisualAssets';
 
 interface ClassesViewProps {
@@ -153,6 +154,9 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                 <MapPin className="w-3.5 h-3.5 text-[#ACD638]" />
                 {currentUser.distrito}, {currentUser.provincia}
               </p>
+              <div className="mt-1.5">
+                <VideoAccessButton locationId="clases" variant="dark-header" />
+              </div>
             </div>
             <div className="bg-white/10 p-1 rounded-xl flex gap-1">
               <button

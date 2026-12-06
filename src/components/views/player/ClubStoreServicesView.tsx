@@ -16,6 +16,7 @@ import { getActiveMembershipForUser } from '../../../utils/plusLogic';
 import { HeaderBar } from '../../HeaderBar';
 import { filterValidSponsorCampaigns, SponsorAdBanner } from '../../SponsorAdBanner';
 import { SubscriptionPaywallModal } from '../../SubscriptionPaywallModal';
+import { VideoAccessButton } from '../../VideoAccessButton';
 
 type ServicesTab = 'membresias' | 'tienda' | 'marketplace';
 
@@ -240,11 +241,14 @@ export const ClubStoreServicesView: React.FC<ClubStoreServicesViewProps> = ({
         {tab === 'tienda' && (
           <div className="space-y-4">
             <div className="rounded-3xl bg-[#16223B] text-white p-5 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="rounded-full bg-[#B6E22E] px-2.5 py-1 text-[10px] font-extrabold text-[#16223B]">
                   Aliado Oficial
                 </span>
-                <Store className="w-6 h-6 text-[#B6E22E]" />
+                <div className="flex items-center gap-2">
+                  <VideoAccessButton locationId="pro_shop" variant="soft-dark" />
+                  <Store className="w-6 h-6 text-[#B6E22E]" />
+                </div>
               </div>
               <h2 className="text-base font-extrabold">Ace Point Store</h2>
               <p className="text-xs text-white/80">
@@ -295,15 +299,18 @@ export const ClubStoreServicesView: React.FC<ClubStoreServicesViewProps> = ({
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h3 className="text-xs font-extrabold text-[#1E2B45]">Anuncios entre jugadores</h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowNewAd((v) => !v)}
-                    className="rounded-xl bg-[#B6E22E] px-3 py-1.5 text-xs font-extrabold text-[#16223B] cursor-pointer"
-                  >
-                    + Publicar anuncio
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <VideoAccessButton locationId="marketplace" variant="light-card" />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewAd((v) => !v)}
+                      className="rounded-xl bg-[#B6E22E] px-3 py-1.5 text-xs font-extrabold text-[#16223B] cursor-pointer"
+                    >
+                      + Publicar anuncio
+                    </button>
+                  </div>
                 </div>
 
                 {showNewAd && (

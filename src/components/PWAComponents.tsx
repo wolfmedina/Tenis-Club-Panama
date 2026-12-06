@@ -1,66 +1,189 @@
-import React, { useState } from 'react';
-import { Download, Smartphone, WifiOff, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronRight, Download, Smartphone, WifiOff, X } from 'lucide-react';
+import {
+  DEFAULT_SPLASH_DURATION_MS,
+  DEFAULT_SPLASH_GIF_PATH,
+  DEFAULT_SPLASH_MP4_PATH,
+  DEFAULT_SPLASH_POSTER_PATH,
+  DEFAULT_SPLASH_WEBM_PATH,
+  isCustomVideoAsset,
+  SPLASH_FADE_OUT_MS,
+} from '../data/splashConfig';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { BrandLogo } from './VisualAssets';
+import type { SplashScreenConfig } from '../types/tennis';
 
-export const SplashScreen: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+export interface SplashScreenProps {
+  onDone: () => void;
+  config?: SplashScreenConfig;
+  isPreview?: boolean;
+}
+
+export const SplashScreen: React.FC<SplashScreenProps> = ({
+  onDone,
+  config,
+  isPreview = false,
+}) => {
+  const customUrl = config?.recursoPersonalizadoUrl?.trim() || '';
+  const hasCustomUrl = Boolean(customUrl);
+  const customIsVideo = hasCustomUrl ? isCustomVideoAsset(customUrl) : false;
+  const targetDurationMs = config?.duracionMs || DEFAULT_SPLASH_DURATION_MS;
+
+  const [useGifFallback, setUseGifFallback] = useState(hasCustomUrl && !customIsVideo);
+  const [isFadingOut, setIsFadingOut] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const exitingRef = useRef(false);
+  const hasStartedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+
+  const clearAllTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const triggerExit = useCallback(() => {
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    clearAllTimers();
+    setIsFadingOut(true);
+    const fadeTimer = window.setTimeout(() => {
+      onDone();
+    }, SPLASH_FADE_OUT_MS);
+    timersRef.current.push(fadeTimer);
+  }, [clearAllTimers, onDone]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        triggerExit();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      clearAllTimers();
+    };
+  }, [clearAllTimers, triggerExit]);
+
+  // Guard against stalled video load or autoplay rejection
+  useEffect(() => {
+    if (useGifFallback) return;
+
+    const el = videoRef.current;
+    if (el) {
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          if (!exitingRef.current) {
+            if (hasCustomUrl) {
+              triggerExit();
+            } else {
+              setUseGifFallback(true);
+            }
+          }
+        });
+      }
+    }
+
+    const loadStallTimer = window.setTimeout(() => {
+      if (!hasStartedRef.current && !exitingRef.current) {
+        if (hasCustomUrl) {
+          triggerExit();
+        } else {
+          setUseGifFallback(true);
+        }
+      }
+    }, 3000);
+
+    const maxGuardTimer = window.setTimeout(() => {
+      triggerExit();
+    }, targetDurationMs + 3500);
+
+    timersRef.current.push(loadStallTimer, maxGuardTimer);
+  }, [hasCustomUrl, targetDurationMs, triggerExit, useGifFallback]);
+
+  // If rendering GIF (either fallback or custom GIF URL), play once for original duration then exit
+  useEffect(() => {
+    if (!useGifFallback) return;
+    const gifTimer = window.setTimeout(() => {
+      triggerExit();
+    }, targetDurationMs);
+    timersRef.current.push(gifTimer);
+  }, [targetDurationMs, triggerExit, useGifFallback]);
+
+  const gifSrc = hasCustomUrl && !customIsVideo ? customUrl : DEFAULT_SPLASH_GIF_PATH;
+
   return (
     <div
-      onClick={onDone}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => e.key === 'Enter' && onDone()}
-      aria-label="Omitir pantalla de inicio"
-      className="absolute inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#131F3A] via-[#1E2F52] to-[#121D34] text-white px-6 cursor-pointer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Presentación Tennis Club Panamá"
+      data-splash-screen="true"
+      data-splash-preview={isPreview ? 'true' : 'false'}
+      data-splash-fading={isFadingOut ? 'true' : 'false'}
+      className={`fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#040B16] select-none transition-opacity duration-[400ms] ease-out ${
+        isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
     >
-      {/* Welcome hero horizon (bienvenida.webp) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-x-0 top-0 h-56 overflow-hidden"
-      >
-        <img
-          src="/assets/photos/fondos/bienvenida.webp"
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          className="w-full h-full object-cover object-center opacity-85"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#131F3A]/40 via-[#172442]/60 to-[#1E2F52]" />
+      <div className="relative w-full h-full flex items-center justify-center bg-[#040B16]">
+        {!useGifFallback ? (
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            poster={hasCustomUrl ? undefined : DEFAULT_SPLASH_POSTER_PATH}
+            onPlaying={() => {
+              hasStartedRef.current = true;
+            }}
+            onEnded={triggerExit}
+            onError={() => {
+              if (hasCustomUrl) {
+                triggerExit();
+              } else {
+                setUseGifFallback(true);
+              }
+            }}
+            data-splash-media="video"
+            aria-label="Animación de bienvenida Tennis Club Panamá"
+            className="w-full h-full max-w-full max-h-dvh object-contain pointer-events-none"
+          >
+            {hasCustomUrl ? (
+              <source src={customUrl} />
+            ) : (
+              <>
+                <source src={DEFAULT_SPLASH_WEBM_PATH} type="video/webm" />
+                <source src={DEFAULT_SPLASH_MP4_PATH} type="video/mp4" />
+              </>
+            )}
+          </video>
+        ) : (
+          <img
+            src={gifSrc}
+            alt="Animación de bienvenida Tennis Club Panamá"
+            decoding="async"
+            loading="eager"
+            onError={triggerExit}
+            data-splash-media="gif"
+            className="w-full h-full max-w-full max-h-dvh object-contain pointer-events-none"
+          />
+        )}
       </div>
 
-      {/* Bottom corporate court lines (fondo_03.webp) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-x-0 bottom-0 h-32 overflow-hidden"
+      <button
+        type="button"
+        onClick={triggerExit}
+        data-splash-skip="true"
+        aria-label={isPreview ? 'Cerrar vista previa' : 'Omitir presentación'}
+        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:bottom-6 sm:right-6 z-20 inline-flex items-center gap-1 rounded-full bg-[#0B172B]/70 hover:bg-[#132442]/90 border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/80 hover:text-white backdrop-blur-xs transition cursor-pointer"
       >
-        <img
-          src="/assets/photos/fondos/fondo_03.webp"
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          className="w-full h-full object-cover object-center opacity-70"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#14203B] via-[#14203B]/55 to-[#121D34]/40" />
-      </div>
-
-      <div className="relative z-10 flex flex-col items-center">
-        <div className="w-40 h-40 flex items-center justify-center rounded-full bg-[#131F3A]/40 backdrop-blur-[2px]">
-          <BrandLogo size="lg" className="h-32 w-auto drop-shadow-2xl" />
-        </div>
-        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-white">
-          Tenis Club Panamá
-        </h1>
-        <p className="mt-1 text-xs font-semibold text-[#ACD638]">
-          Canchas · Comunidad · Clases · Ranking
-        </p>
-        <div className="mt-8 w-32 h-1.5 rounded-full bg-white/15 overflow-hidden">
-          <div className="h-full w-2/3 bg-[#ACD638] rounded-full animate-pulse" />
-        </div>
-      </div>
-      <span className="relative z-10 mt-12 text-[11px] font-medium text-white/70">
-        Toca para continuar
-      </span>
+        <span>{isPreview ? 'Cerrar vista previa' : 'Omitir'}</span>
+        <ChevronRight className="w-3.5 h-3.5 opacity-80" />
+      </button>
     </div>
   );
 };

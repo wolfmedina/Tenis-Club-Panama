@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { markSplashShown, shouldShowSplashOnLaunch } from '../data/splashConfig';
 import type { Modality, Role } from '../types/tennis';
 import { HeaderBar } from './HeaderBar';
 import { OfflineIndicator, PWAInstallButton, SplashScreen } from './PWAComponents';
@@ -42,6 +43,8 @@ import { PlayerHomeView } from './views/player/PlayerHomeView';
 import { PlayerProfileView } from './views/player/PlayerProfileView';
 import { ScoreboardPanel } from './views/player/ScoreboardModal';
 import { SubscriptionPaywallModal } from './SubscriptionPaywallModal';
+import { VideoAccessButton } from './VideoAccessButton';
+import { VideoPlayerModal } from './VideoPlayerModal';
 
 type PlayerTab = 'inicio' | 'reservas' | 'mi_club' | 'partidos' | 'comunidad' | 'perfil';
 type MatchesMode = 'ranking' | 'partidos' | 'retos' | 'torneos' | 'ligas' | 'marcador';
@@ -98,7 +101,9 @@ export const AppShell: React.FC = () => {
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
-  const [showSplash, setShowSplash] = useState(!isAutostart);
+  const [showSplash, setShowSplash] = useState(() =>
+    shouldShowSplashOnLaunch(state.splashConfig, isAutostart)
+  );
   const [playerTab, setPlayerTab] = useState<PlayerTab>('inicio');
   const [playerScreen, setPlayerScreen] = useState<PlayerSubScreen>({ type: 'tab' });
   const [miClubTabState, setMiClubTabState] = useState<{ tab: MiClubTab; nonce: number }>({
@@ -119,9 +124,9 @@ export const AppShell: React.FC = () => {
   const [showChatSheet, setShowChatSheet] = useState(false);
 
   useEffect(() => {
-    if (!showSplash) return;
-    const t = window.setTimeout(() => setShowSplash(false), 850);
-    return () => window.clearTimeout(t);
+    if (showSplash) {
+      markSplashShown();
+    }
   }, [showSplash]);
 
   const [paywallModalState, setPaywallModalState] = useState<{
@@ -219,6 +224,9 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="h-dvh w-full desktop-court-backdrop relative flex flex-col items-center overflow-hidden">
+      {showSplash && (
+        <SplashScreen config={state.splashConfig} onDone={() => setShowSplash(false)} />
+      )}
       {/* Subtle corporate court-lines photography in desktop lateral areas */}
       <div
         aria-hidden="true"
@@ -372,8 +380,6 @@ export const AppShell: React.FC = () => {
       <div className="w-full max-w-[480px] flex-1 min-h-0 bg-[#F4F6F9] relative flex flex-col shadow-2xl overflow-hidden">
         <OfflineIndicator />
 
-        {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
-
         {!state.isAuthenticated ? (
           <div className="flex-1 overflow-y-auto overflow-x-hidden">
             <LoginView />
@@ -515,7 +521,10 @@ export const AppShell: React.FC = () => {
                           onOpenChat={() => setShowChatSheet(true)}
                         >
                           <div className="pb-1">
-                            <h1 className="text-2xl font-extrabold text-white">Marcador en cancha</h1>
+                            <div className="flex items-center justify-between gap-2">
+                              <h1 className="text-2xl font-extrabold text-white">Marcador en cancha</h1>
+                              <VideoAccessButton locationId="marcador" variant="dark-header" />
+                            </div>
                             <p className="text-xs text-white/80">
                               Conteo punto a punto · Deuce, tie-break y tarjeta compartible
                             </p>
@@ -943,6 +952,18 @@ export const AppShell: React.FC = () => {
                     </div>
                   )}
 
+                  <div>
+                    <p className="text-[11px] font-bold text-slate-400 uppercase mb-2">
+                      Centro de ayuda
+                    </p>
+                    <VideoAccessButton
+                      locationId="centro_ayuda"
+                      variant="light-card"
+                      bypassOrgModuleCheck
+                      className="w-full justify-start py-2 px-3.5 rounded-xl"
+                    />
+                  </div>
+
                   <PWAInstallButton />
                 </div>
 
@@ -1053,6 +1074,7 @@ export const AppShell: React.FC = () => {
             paywallModalState?.onUnlock();
           }}
         />
+        <VideoPlayerModal />
       </div>
     </div>
   );

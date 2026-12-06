@@ -17,6 +17,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { InstructorApplicationModal } from './InstructorApplicationModal';
 import { SubscriptionCheckoutModal } from './SubscriptionCheckoutModal';
+import { VideoAccessButton } from './VideoAccessButton';
 
 interface SubscriptionPaywallModalProps {
   moduleName?: string;
@@ -79,6 +80,13 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
             <p className="text-xs text-white/80 mt-1">
               Disfruta de todas las funcionalidades Premium de Tennis Club y mejora tu experiencia dentro y fuera de la cancha
             </p>
+            <div className="mt-2.5">
+              <VideoAccessButton
+                locationId="suscripcion_premium"
+                variant="soft-dark"
+                bypassOrgModuleCheck
+              />
+            </div>
           </div>
 
           {/* Content Body */}

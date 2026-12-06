@@ -42,6 +42,7 @@ import {
   validateCourtRates,
 } from '../../utils/tennisLogic';
 import { HeaderBar } from '../HeaderBar';
+import { VideoAccessButton } from '../VideoAccessButton';
 import { PlayerAvatar } from '../VisualAssets';
 import {
   WooCommerceCheckoutPage,
@@ -1195,13 +1196,20 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
               if (!org) return null;
               return (
                 <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <h2 className="text-sm font-extrabold text-[#1E2B45]">
                       Afiliación de instalación
                     </h2>
-                    <span className="rounded-full bg-[#ECFCCB] border border-[#ACD638] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4E7006] uppercase">
-                      {org.planComercial} · {org.planEdicion}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <VideoAccessButton
+                        locationId="afiliacion_instalaciones"
+                        variant="light-card"
+                        bypassOrgModuleCheck
+                      />
+                      <span className="rounded-full bg-[#ECFCCB] border border-[#ACD638] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4E7006] uppercase">
+                        {org.planComercial} · {org.planEdicion}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-[11px] text-slate-500">
                     Organización: <strong className="text-[#1E2B45]">{org.nombre}</strong>

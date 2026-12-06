@@ -5,6 +5,7 @@ import { DEMO_DATES, TIME_SLOTS } from '../../data/seedData';
 import type { ClaseProgramada } from '../../types/tennis';
 import { formatHour12 } from '../../utils/tennisLogic';
 import { HeaderBar } from '../HeaderBar';
+import { VideoAccessButton } from '../VideoAccessButton';
 import { PlayerAvatar } from '../VisualAssets';
 
 export type InstructorTab = 'inicio' | 'agenda' | 'alumnos' | 'ingresos' | 'perfil';
@@ -103,6 +104,18 @@ export const InstructorView: React.FC<InstructorViewProps> = ({
                 {instProfile.nombre}
               </h1>
               <p className="text-xs text-white/80 truncate">{instProfile.titulo}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <VideoAccessButton
+                  locationId="afiliacion_instructores"
+                  variant="dark-header"
+                  bypassOrgModuleCheck
+                />
+                <VideoAccessButton
+                  locationId="centro_ayuda"
+                  variant="dark-header"
+                  bypassOrgModuleCheck
+                />
+              </div>
             </div>
           </div>
         </div>

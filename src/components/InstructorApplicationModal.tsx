@@ -21,6 +21,7 @@ import {
   SubscriptionCheckoutModal,
   type SubscriptionCheckoutPlanType,
 } from './SubscriptionCheckoutModal';
+import { VideoAccessButton } from './VideoAccessButton';
 
 interface InstructorApplicationModalProps {
   isOpen: boolean;
@@ -103,6 +104,13 @@ export const InstructorApplicationModal: React.FC<InstructorApplicationModalProp
           <p className="text-xs text-white/80 mt-1">
             Imparte clases en las mejores sedes del país sin comisiones sobre tus honorarios
           </p>
+          <div className="mt-2.5">
+            <VideoAccessButton
+              locationId="afiliacion_instructores"
+              variant="soft-dark"
+              bypassOrgModuleCheck
+            />
+          </div>
         </div>
 
         {/* Scrollable Content */}

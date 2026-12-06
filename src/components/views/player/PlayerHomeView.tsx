@@ -22,6 +22,7 @@ import { DEMO_DATES } from '../../../data/seedData';
 import { formatHour12 } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
 import { filterValidSponsorCampaigns, SponsorAdBanner } from '../../SponsorAdBanner';
+import { VideoAccessButton } from '../../VideoAccessButton';
 import { CourtScene } from '../../VisualAssets';
 
 export interface PlayerHomeNavProps {
@@ -122,9 +123,16 @@ export const PlayerHomeView: React.FC<PlayerHomeNavProps> = ({
         onOpenChat={onOpenChat}
       >
         <div className="pt-1 pb-2">
-          <h1 className="text-[26px] font-extrabold tracking-tight leading-tight text-white">
-            Hola, {firstName}
-          </h1>
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-[26px] font-extrabold tracking-tight leading-tight text-white">
+              Hola, {firstName}
+            </h1>
+            <VideoAccessButton
+              locationId="inicio"
+              variant="dark-header"
+              bypassOrgModuleCheck
+            />
+          </div>
 
           <div className="relative mt-0.5">
             <button

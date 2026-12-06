@@ -19,6 +19,7 @@ import { DEMO_DATES } from '../../../data/seedData';
 import type { RankingCategory } from '../../../types/tennis';
 import { getLeaderboard } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
+import { VideoAccessButton } from '../../VideoAccessButton';
 import { PlayerAvatar } from '../../VisualAssets';
 import { MatchShareButton, ScoreboardPanel } from './ScoreboardModal';
 
@@ -122,31 +123,40 @@ export const MatchesRankingView: React.FC<MatchesRankingViewProps> = ({
         onOpenChat={onOpenChat}
       >
         <div className="pb-1">
-          <div>
-            <h1 className="text-2xl font-extrabold text-white flex items-center gap-2">
-              <Trophy className="w-6 h-6 text-[#ACD638]" />
-              <span>
-                {mode === 'ranking'
-                  ? 'Ranking'
-                  : mode === 'partidos'
-                    ? 'Partidos y resultados'
-                    : mode === 'retos'
-                      ? 'Retos competitivos'
-                      : mode === 'torneos'
-                        ? 'Torneos del club'
-                        : mode === 'ligas'
-                          ? 'Ligas, Ladder e Interclubes'
-                          : 'Marcador en cancha'}
-              </span>
-            </h1>
-            <button
-              type="button"
-              onClick={() => setShowEloInfo((v) => !v)}
-              className="text-xs text-white/85 flex items-center gap-1 mt-0.5 cursor-pointer"
-            >
-              <span>Clasificación demo (Elo 1500 · no federativa)</span>
-              <Info className="w-3.5 h-3.5 text-[#ACD638]" />
-            </button>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h1 className="text-2xl font-extrabold text-white flex items-center gap-2">
+                <Trophy className="w-6 h-6 text-[#ACD638]" />
+                <span>
+                  {mode === 'ranking'
+                    ? 'Ranking'
+                    : mode === 'partidos'
+                      ? 'Partidos y resultados'
+                      : mode === 'retos'
+                        ? 'Retos competitivos'
+                        : mode === 'torneos'
+                          ? 'Torneos del club'
+                          : mode === 'ligas'
+                            ? 'Ligas, Ladder e Interclubes'
+                            : 'Marcador en cancha'}
+                </span>
+              </h1>
+              <button
+                type="button"
+                onClick={() => setShowEloInfo((v) => !v)}
+                className="text-xs text-white/85 flex items-center gap-1 mt-0.5 cursor-pointer"
+              >
+                <span>Clasificación demo (Elo 1500 · no federativa)</span>
+                <Info className="w-3.5 h-3.5 text-[#ACD638]" />
+              </button>
+            </div>
+            {(mode === 'ranking' || mode === 'torneos') && (
+              <VideoAccessButton
+                locationId={mode === 'torneos' ? 'torneos' : 'ranking'}
+                variant="dark-header"
+                className="shrink-0 mt-0.5"
+              />
+            )}
           </div>
 
           <div className="mt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">

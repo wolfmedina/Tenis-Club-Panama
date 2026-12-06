@@ -51,6 +51,7 @@ import {
 } from '../../../utils/plusLogic';
 import { formatHour12, generateAgendaICS, getLeaderboard } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
+import { VideoAccessButton } from '../../VideoAccessButton';
 import { PlayerAvatar } from '../../VisualAssets';
 import { MatchShareButton, ScoreboardPanel } from './ScoreboardModal';
 
@@ -568,11 +569,14 @@ export const MiClubView: React.FC<MiClubViewProps> = ({
                 Panel deportivo personal · {currentUser.categoria} · Nivel {currentUser.nivel}
               </p>
             </div>
-            {currentUser.esMenor && (
-              <span className="shrink-0 rounded-full bg-amber-400/20 border border-amber-300/40 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
-                Modo Junior
-              </span>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              <VideoAccessButton locationId="mi_club" variant="dark-header" />
+              {currentUser.esMenor && (
+                <span className="shrink-0 rounded-full bg-amber-400/20 border border-amber-300/40 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
+                  Modo Junior
+                </span>
+              )}
+            </div>
           </div>
         </div>
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 pt-1" role="tablist" aria-label="Secciones de Mi Club">
@@ -685,14 +689,17 @@ export const MiClubView: React.FC<MiClubViewProps> = ({
 
             {/* Essential Monthly Evolution */}
             <div className="rounded-2xl bg-white p-4 border border-slate-100 shadow-sm space-y-2.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h3 className="text-xs font-extrabold text-[#1E2B45] flex items-center gap-1.5">
                   <BarChart3 className="w-4 h-4 text-[#6E9214]" />
                   Evolución de partidos por período
                 </h3>
-                <span className="text-[10px] font-bold text-slate-500">
-                  Mejor racha: {dashboard.mejorRachaVictorias}V
-                </span>
+                <div className="flex items-center gap-2">
+                  <VideoAccessButton locationId="estadisticas_deportivas" variant="light-card" />
+                  <span className="text-[10px] font-bold text-slate-500">
+                    Mejor racha: {dashboard.mejorRachaVictorias}V
+                  </span>
+                </div>
               </div>
 
               {dashboard.mensualSeries.length === 0 ? (
@@ -2261,11 +2268,14 @@ export const MiClubView: React.FC<MiClubViewProps> = ({
               </div>
             ) : (
               <>
-                <div className="rounded-2xl bg-[#16223B] text-white p-4 space-y-1.5">
-                  <h3 className="text-sm font-extrabold flex items-center gap-1.5 text-[#B6E22E]">
-                    <Sparkles className="w-4 h-4" />
-                    Tennis Coach (Motor de Reglas Local)
-                  </h3>
+                <div className="rounded-2xl bg-[#16223B] text-white p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 className="text-sm font-extrabold flex items-center gap-1.5 text-[#B6E22E]">
+                      <Sparkles className="w-4 h-4" />
+                      Tennis Coach (Motor de Reglas Local)
+                    </h3>
+                    <VideoAccessButton locationId="tennis_coach" variant="soft-dark" />
+                  </div>
                   <p className="text-[11px] text-white/80">
                     Recomendaciones generadas únicamente con tus datos reales registrados en el club.
                   </p>
@@ -2325,21 +2335,24 @@ export const MiClubView: React.FC<MiClubViewProps> = ({
               </div>
             ) : (
               <>
-                <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-                  {['Todas', 'Nacional', 'ATP / WTA', 'Grand Slam', 'Reglas'].map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setNewsCat(cat)}
-                      className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer ${
-                        newsCat === cat
-                          ? 'bg-[#273758] text-white border-[#273758]'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                    {['Todas', 'Nacional', 'ATP / WTA', 'Grand Slam', 'Reglas'].map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setNewsCat(cat)}
+                        className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer ${
+                          newsCat === cat
+                            ? 'bg-[#273758] text-white border-[#273758]'
+                            : 'bg-white text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                  <VideoAccessButton locationId="actualidad_pro" variant="light-card" className="shrink-0" />
                 </div>
 
                 <div className="rounded-2xl bg-white p-3.5 border border-slate-100 space-y-2">

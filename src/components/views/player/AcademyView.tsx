@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { HeaderBar } from '../../HeaderBar';
+import { VideoAccessButton } from '../../VideoAccessButton';
 
 interface AcademyViewProps {
   onBack: () => void;
@@ -209,6 +210,9 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               <p className="text-xs text-white/80">
                 Escuela de tenis ilustrada · Rutas y lecciones por nivel
               </p>
+              <div className="mt-1.5">
+                <VideoAccessButton locationId="academia_digital" variant="dark-header" />
+              </div>
             </div>
             <div className="rounded-2xl bg-white/15 px-3 py-1.5 text-right">
               <span className="block text-[10px] font-bold text-[#B6E22E] uppercase">Progreso</span>

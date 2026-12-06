@@ -1,4 +1,6 @@
 import type { AppModuleId, AppState, EditionPlan } from '../types/tennis';
+import { createDefaultVideoConfig } from './videoLocations';
+import { createDefaultSplashConfig } from './splashConfig';
 
 export const DEMO_DATES = [
   { iso: '2026-11-27', dow: 'VIE', day: '27', month: 'NOV', label: 'Vie, 27 nov' },
@@ -2273,5 +2275,7 @@ export function createInitialState(): AppState {
       { id: 'pat_1', marca: 'Banco Istmo Demo', ubicacion: 'Banner Ranking Amateur', activo: true },
       { id: 'pat_2', marca: 'Hidratación TropiSport Demo', ubicacion: 'Torneos Adultos', activo: true },
     ],
+    videoConfig: createDefaultVideoConfig(),
+    splashConfig: createDefaultSplashConfig(),
   };
 }

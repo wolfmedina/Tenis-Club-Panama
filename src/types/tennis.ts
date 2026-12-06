@@ -847,6 +847,54 @@ export interface AuditoriaEntry {
   sedeId?: string;
 }
 
+export type VideoLocationId =
+  | 'inicio'
+  | 'bienvenida'
+  | 'suscripcion_premium'
+  | 'canchas'
+  | 'clases'
+  | 'mi_club'
+  | 'academia_digital'
+  | 'ranking'
+  | 'tennis_coach'
+  | 'marcador'
+  | 'estadisticas_deportivas'
+  | 'marketplace'
+  | 'torneos'
+  | 'actualidad_pro'
+  | 'pro_shop'
+  | 'afiliacion_instructores'
+  | 'afiliacion_instalaciones'
+  | 'centro_ayuda';
+
+export interface VideoLocationConfig {
+  id: VideoLocationId;
+  titulo: string;
+  textoAcceso: string;
+  modulo: string;
+  appModuleId?: AppModuleId;
+  youtubeUrl: string;
+  perfilesAutorizados: Role[];
+  activo: boolean;
+  descripcionDemo: string;
+}
+
+export interface VideoSystemConfig {
+  habilitadoGlobal: boolean;
+  modoSimulacionDemo: boolean;
+  ubicaciones: VideoLocationConfig[];
+}
+
+export type SplashFrequency = 'siempre_inicio' | 'una_vez_sesion' | 'una_vez_dia';
+
+export interface SplashScreenConfig {
+  activo: boolean;
+  frecuencia: SplashFrequency;
+  recursoPersonalizadoUrl: string;
+  recursoTipo: 'video_optimizado' | 'gif';
+  duracionMs: number;
+}
+
 export interface AppState {
   currentUserId: string;
   activeSedeId: string;
@@ -896,6 +944,8 @@ export interface AppState {
   notificaciones: Notificacion[];
   auditoria: AuditoriaEntry[];
   patrociniosActivos: { id: string; marca: string; ubicacion: string; activo: boolean }[];
+  videoConfig: VideoSystemConfig;
+  splashConfig: SplashScreenConfig;
 }
 
 export interface IntegracionEstado {

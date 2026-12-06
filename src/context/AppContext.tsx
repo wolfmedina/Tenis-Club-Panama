@@ -28,11 +28,15 @@ import type {
   RetoCompetitivo,
   Role,
   SkillLevel,
+  SplashFrequency,
   SurfaceType,
   TarifaRegla,
   Torneo,
   Usuario,
+  VideoLocationId,
 } from '../types/tennis';
+import { createDefaultVideoConfig } from '../data/videoLocations';
+import { createDefaultSplashConfig, isCustomVideoAsset } from '../data/splashConfig';
 import {
   applyConfirmedMatchResult,
   calculateBookingTotals,
@@ -389,6 +393,19 @@ interface AppContextValue {
     paidAt?: string;
     nextRenewal?: string;
   }) => { ok: boolean };
+  // Contextual Videos & Modal Player
+  activeVideoLocationId: VideoLocationId | null;
+  openVideoLocation: (locationId: VideoLocationId) => void;
+  closeVideoModal: () => void;
+  toggleGlobalVideos: () => void;
+  toggleVideoSimulationMode: () => void;
+  toggleVideoLocation: (locationId: VideoLocationId) => void;
+  updateVideoLocationUrl: (locationId: VideoLocationId, youtubeUrl: string) => void;
+  // Splash Screen Configuration
+  toggleSplashEnabled: () => void;
+  updateSplashFrequency: (frecuencia: SplashFrequency) => void;
+  updateSplashAsset: (url: string) => void;
+  resetSplashAsset: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -438,6 +455,22 @@ function mergeWithInitial(parsed: Partial<AppState>, initial: AppState): AppStat
     };
   });
 
+  const defaultVideo = createDefaultVideoConfig();
+  const parsedVideo = parsed.videoConfig;
+  const mergedVideoLocations = defaultVideo.ubicaciones.map((seedLoc) => {
+    const existingLoc = parsedVideo?.ubicaciones?.find((u) => u.id === seedLoc.id);
+    if (!existingLoc) return seedLoc;
+    return {
+      ...seedLoc,
+      activo: typeof existingLoc.activo === 'boolean' ? existingLoc.activo : seedLoc.activo,
+      youtubeUrl:
+        typeof existingLoc.youtubeUrl === 'string' ? existingLoc.youtubeUrl : seedLoc.youtubeUrl,
+    };
+  });
+
+  const defaultSplash = createDefaultSplashConfig();
+  const parsedSplash = parsed.splashConfig;
+
   return {
     ...initial,
     ...parsed,
@@ -445,6 +478,31 @@ function mergeWithInitial(parsed: Partial<AppState>, initial: AppState): AppStat
     usuarios: mergedUsers,
     organizaciones: mergedOrgs,
     campanasPatrocinio: mergedCampaigns,
+    videoConfig: {
+      habilitadoGlobal:
+        typeof parsedVideo?.habilitadoGlobal === 'boolean'
+          ? parsedVideo.habilitadoGlobal
+          : defaultVideo.habilitadoGlobal,
+      modoSimulacionDemo:
+        typeof parsedVideo?.modoSimulacionDemo === 'boolean'
+          ? parsedVideo.modoSimulacionDemo
+          : defaultVideo.modoSimulacionDemo,
+      ubicaciones: mergedVideoLocations,
+    },
+    splashConfig: {
+      activo:
+        typeof parsedSplash?.activo === 'boolean' ? parsedSplash.activo : defaultSplash.activo,
+      frecuencia: parsedSplash?.frecuencia || defaultSplash.frecuencia,
+      recursoPersonalizadoUrl:
+        typeof parsedSplash?.recursoPersonalizadoUrl === 'string'
+          ? parsedSplash.recursoPersonalizadoUrl
+          : defaultSplash.recursoPersonalizadoUrl,
+      recursoTipo: parsedSplash?.recursoTipo || defaultSplash.recursoTipo,
+      duracionMs:
+        typeof parsedSplash?.duracionMs === 'number' && parsedSplash.duracionMs >= 1000
+          ? parsedSplash.duracionMs
+          : defaultSplash.duracionMs,
+    },
   };
 }
 
@@ -480,6 +538,7 @@ function loadPersistedState(): AppState {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(loadPersistedState);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [activeVideoLocationId, setActiveVideoLocationId] = useState<VideoLocationId | null>(null);
 
   useEffect(() => {
     try {
@@ -4178,6 +4237,116 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
+  const openVideoLocation = useCallback((locationId: VideoLocationId) => {
+    setActiveVideoLocationId(locationId);
+  }, []);
+
+  const closeVideoModal = useCallback(() => {
+    setActiveVideoLocationId(null);
+  }, []);
+
+  const toggleGlobalVideos = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      videoConfig: {
+        ...prev.videoConfig,
+        habilitadoGlobal: !prev.videoConfig.habilitadoGlobal,
+      },
+    }));
+  }, []);
+
+  const toggleVideoSimulationMode = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      videoConfig: {
+        ...prev.videoConfig,
+        modoSimulacionDemo: !prev.videoConfig.modoSimulacionDemo,
+      },
+    }));
+  }, []);
+
+  const toggleVideoLocation = useCallback((locationId: VideoLocationId) => {
+    setState((prev) => ({
+      ...prev,
+      videoConfig: {
+        ...prev.videoConfig,
+        ubicaciones: prev.videoConfig.ubicaciones.map((u) =>
+          u.id === locationId ? { ...u, activo: !u.activo } : u
+        ),
+      },
+    }));
+  }, []);
+
+  const updateVideoLocationUrl = useCallback((locationId: VideoLocationId, youtubeUrl: string) => {
+    setState((prev) => ({
+      ...prev,
+      videoConfig: {
+        ...prev.videoConfig,
+        ubicaciones: prev.videoConfig.ubicaciones.map((u) =>
+          u.id === locationId ? { ...u, youtubeUrl: youtubeUrl.trim() } : u
+        ),
+      },
+    }));
+  }, []);
+
+  const toggleSplashEnabled = useCallback(() => {
+    setState((prev) => {
+      const nextActive = !prev.splashConfig.activo;
+      showToast(nextActive ? 'Presentación inicial activada' : 'Presentación inicial desactivada');
+      return {
+        ...prev,
+        splashConfig: {
+          ...prev.splashConfig,
+          activo: nextActive,
+        },
+      };
+    });
+  }, [showToast]);
+
+  const updateSplashFrequency = useCallback(
+    (frecuencia: SplashFrequency) => {
+      setState((prev) => ({
+        ...prev,
+        splashConfig: {
+          ...prev.splashConfig,
+          frecuencia,
+        },
+      }));
+      showToast('Frecuencia de presentación actualizada');
+    },
+    [showToast]
+  );
+
+  const updateSplashAsset = useCallback(
+    (url: string) => {
+      const cleaned = url.trim();
+      setState((prev) => ({
+        ...prev,
+        splashConfig: {
+          ...prev.splashConfig,
+          recursoPersonalizadoUrl: cleaned,
+          recursoTipo: cleaned
+            ? isCustomVideoAsset(cleaned)
+              ? 'video_optimizado'
+              : 'gif'
+            : 'video_optimizado',
+        },
+      }));
+      showToast(
+        cleaned ? 'Archivo de presentación actualizado' : 'Restaurada la animación oficial'
+      );
+    },
+    [showToast]
+  );
+
+  const resetSplashAsset = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      splashConfig: createDefaultSplashConfig(),
+    }));
+    showToast('Presentación restaurada al recurso oficial');
+  }, [showToast]);
+
   const value: AppContextValue = {
     state,
     currentUser,
@@ -4294,6 +4463,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     reviewInstructorApplicationDemo,
     activateInstructorAddonDemo,
     activateFacilityPlanDemo,
+    activeVideoLocationId,
+    openVideoLocation,
+    closeVideoModal,
+    toggleGlobalVideos,
+    toggleVideoSimulationMode,
+    toggleVideoLocation,
+    updateVideoLocationUrl,
+    toggleSplashEnabled,
+    updateSplashFrequency,
+    updateSplashAsset,
+    resetSplashAsset,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

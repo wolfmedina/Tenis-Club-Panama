@@ -7,6 +7,7 @@ import {
   ChevronRight,
   GraduationCap,
   Heart,
+  HelpCircle,
   Lock,
   LogOut,
   RotateCcw,
@@ -24,6 +25,7 @@ import { HeaderBar } from '../../HeaderBar';
 import { InstructorApplicationModal } from '../../InstructorApplicationModal';
 import { PWAInstallButton } from '../../PWAComponents';
 import { SubscriptionPaywallModal } from '../../SubscriptionPaywallModal';
+import { VideoAccessButton } from '../../VideoAccessButton';
 import { PlayerAvatar } from '../../VisualAssets';
 
 interface PlayerProfileViewProps {
@@ -611,6 +613,27 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
           >
             Modo demostración · Integraciones reales pendientes (pagos, push externo, auth)
           </button>
+        </div>
+
+        {/* Centro de ayuda */}
+        <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[#F4F6F9] text-[#273758] flex items-center justify-center shrink-0">
+              <HelpCircle className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-xs font-extrabold text-[#1E2B45]">Centro de ayuda</h3>
+              <p className="text-[11px] text-slate-500 truncate">
+                Guía rápida sobre reservas, pagos y suscripción
+              </p>
+            </div>
+          </div>
+          <VideoAccessButton
+            locationId="centro_ayuda"
+            variant="light-card"
+            bypassOrgModuleCheck
+            className="shrink-0"
+          />
         </div>
 
         {/* Actions: Reset & Logout */}

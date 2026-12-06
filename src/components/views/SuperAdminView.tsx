@@ -4,6 +4,7 @@ import {
   Building2,
   CheckCircle2,
   FileSpreadsheet,
+  Film,
   Globe,
   Megaphone,
   Plug,
@@ -14,9 +15,17 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ALL_MODULE_IDS } from '../../data/seedData';
+import {
+  DEFAULT_SPLASH_GIF_PATH,
+  SPLASH_FREQUENCY_LABELS,
+} from '../../data/splashConfig';
+import { isValidYouTubeUrl } from '../../data/videoLocations';
 import { DEMO_INTEGRATION_STATUSES } from '../../integrations/contracts';
+import type { SplashFrequency } from '../../types/tennis';
 import { MODULE_LABELS, validateModuleToggle } from '../../utils/tennisLogic';
 import { HeaderBar } from '../HeaderBar';
+import { SplashScreen } from '../PWAComponents';
+import { VideoAccessButton } from '../VideoAccessButton';
 import { PlayerAvatar } from '../VisualAssets';
 import {
   WooCommerceCheckoutPage,
@@ -50,12 +59,25 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
     updateServiceFee,
     togglePatrocinio,
     toggleSponsorCampaign,
+    toggleGlobalVideos,
+    toggleVideoSimulationMode,
+    toggleVideoLocation,
+    updateVideoLocationUrl,
+    toggleSplashEnabled,
+    updateSplashFrequency,
+    updateSplashAsset,
+    resetSplashAsset,
     resetDemoData,
     showToast,
   } = useApp();
 
   const [selectedOrgId, setSelectedOrgId] = useState(state.organizaciones[0]?.id || 'org_tcp');
   const [facilityCheckout, setFacilityCheckout] = useState<FacilityCheckoutConfig | null>(null);
+  const [showVideoLocationsConfig, setShowVideoLocationsConfig] = useState(false);
+  const [showSplashPreview, setShowSplashPreview] = useState(false);
+  const [splashUrlDraft, setSplashUrlDraft] = useState(
+    state.splashConfig.recursoPersonalizadoUrl || ''
+  );
 
   const totalIngresosBrutos = state.reservas
     .filter((r) => r.pagoEstado === 'Aprobado')
@@ -200,7 +222,14 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
         {activeTab === 'organizaciones' && (
           <div className="space-y-4">
             <div className="space-y-2.5">
-              <h2 className="text-base font-extrabold text-[#1E2B45]">Organizaciones afiliadas</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-extrabold text-[#1E2B45]">Organizaciones afiliadas</h2>
+                <VideoAccessButton
+                  locationId="afiliacion_instalaciones"
+                  variant="light-card"
+                  bypassOrgModuleCheck
+                />
+              </div>
               {state.organizaciones.map((org) => (
                 <div key={org.id} className="rounded-2xl bg-white p-3.5 shadow-sm border border-slate-100 flex items-center justify-between gap-2">
                   <div>
@@ -559,6 +588,238 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
               </div>
             </div>
 
+            <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-[#1E2B45] flex items-center gap-1.5">
+                  <Film className="w-4 h-4 text-[#5E8210]" />
+                  Videos contextuales ({state.videoConfig.ubicaciones.filter((u) => u.activo).length}/
+                  {state.videoConfig.ubicaciones.length})
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowVideoLocationsConfig((v) => !v)}
+                  className="text-xs font-bold text-[#273758] underline cursor-pointer"
+                >
+                  {showVideoLocationsConfig ? 'Ocultar lista' : 'Gestionar ubicaciones'}
+                </button>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between rounded-xl bg-[#F4F6F9] px-3 py-2">
+                  <div>
+                    <span className="font-bold text-[#1E2B45] block">Visibilidad global</span>
+                    <span className="text-[10.5px] text-slate-500">
+                      Activa o desactiva todos los accesos de video
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleGlobalVideos}
+                    className={`rounded-xl px-3 py-1 font-extrabold cursor-pointer ${
+                      state.videoConfig.habilitadoGlobal
+                        ? 'bg-[#B6E22E] text-[#16223B]'
+                        : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {state.videoConfig.habilitadoGlobal ? 'Activos' : 'Ocultos'}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between rounded-xl bg-[#F4F6F9] px-3 py-2">
+                  <div className="pr-2">
+                    <span className="font-bold text-[#1E2B45] block">Modo simulación DEMO</span>
+                    <span className="text-[10.5px] text-slate-500">
+                      En modo usuario normal se ocultan ubicaciones sin enlace YouTube válido
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleVideoSimulationMode}
+                    className={`shrink-0 rounded-xl px-3 py-1 font-extrabold cursor-pointer ${
+                      state.videoConfig.modoSimulacionDemo
+                        ? 'bg-amber-200 text-amber-950'
+                        : 'bg-[#273758] text-white'
+                    }`}
+                  >
+                    {state.videoConfig.modoSimulacionDemo ? 'Simulación ON' : 'Modo Normal'}
+                  </button>
+                </div>
+              </div>
+
+              {showVideoLocationsConfig && (
+                <div className="space-y-2.5 max-h-80 overflow-y-auto pt-1 border-t border-slate-100">
+                  {state.videoConfig.ubicaciones.map((loc) => {
+                    const hasValidUrl = isValidYouTubeUrl(loc.youtubeUrl);
+                    return (
+                      <div
+                        key={loc.id}
+                        className="rounded-xl border border-slate-200 p-2.5 space-y-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-extrabold text-[#1E2B45] block truncate">
+                              {loc.titulo}
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              ID: {loc.id} · Botón: «{loc.textoAcceso}»
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleVideoLocation(loc.id)}
+                            className={`shrink-0 rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer ${
+                              loc.activo
+                                ? 'bg-[#B6E22E] text-[#16223B]'
+                                : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {loc.activo ? 'Activo' : 'Inactivo'}
+                          </button>
+                        </div>
+                        <input
+                          type="url"
+                          value={loc.youtubeUrl}
+                          onChange={(e) => updateVideoLocationUrl(loc.id, e.target.value)}
+                          placeholder="https://www.youtube.com/watch?v=..."
+                          aria-label={`Enlace YouTube para ${loc.titulo}`}
+                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] text-[#1E2B45]"
+                        />
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span
+                            className={
+                              hasValidUrl
+                                ? 'text-[#5E8210] font-bold'
+                                : loc.youtubeUrl.trim()
+                                  ? 'text-rose-600 font-bold'
+                                  : 'text-slate-400'
+                            }
+                          >
+                            {hasValidUrl
+                              ? 'Enlace YouTube válido'
+                              : loc.youtubeUrl.trim()
+                                ? 'URL no válida (solo enlaces oficiales YouTube)'
+                                : state.videoConfig.modoSimulacionDemo
+                                  ? 'Sin URL · Se muestra simulación DEMO'
+                                  : 'Sin URL · Oculto en modo normal'}
+                          </span>
+                          <span className="text-slate-400">
+                            Roles: {loc.perfilesAutorizados.join(', ')}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-[#1E2B45] flex items-center gap-1.5">
+                  <Film className="w-4 h-4 text-[#273758]" />
+                  Pantalla de presentación (Splash)
+                </h2>
+                <button
+                  type="button"
+                  onClick={toggleSplashEnabled}
+                  className={`rounded-xl px-3 py-1 text-xs font-extrabold cursor-pointer ${
+                    state.splashConfig.activo
+                      ? 'bg-[#B6E22E] text-[#16223B]'
+                      : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {state.splashConfig.activo ? 'Activa' : 'Inactiva'}
+                </button>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <div className="rounded-xl bg-[#F4F6F9] px-3 py-2 space-y-1">
+                  <label
+                    htmlFor="splash-frequency-select"
+                    className="font-bold text-[#1E2B45] block"
+                  >
+                    Frecuencia de aparición
+                  </label>
+                  <select
+                    id="splash-frequency-select"
+                    value={state.splashConfig.frecuencia}
+                    onChange={(e) => updateSplashFrequency(e.target.value as SplashFrequency)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2B45]"
+                  >
+                    {(Object.keys(SPLASH_FREQUENCY_LABELS) as SplashFrequency[]).map((freq) => (
+                      <option key={freq} value={freq}>
+                        {SPLASH_FREQUENCY_LABELS[freq]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="rounded-xl bg-[#F4F6F9] px-3 py-2 space-y-1.5">
+                  <span className="font-bold text-[#1E2B45] block">Archivo animado</span>
+                  <span className="text-[10.5px] text-slate-500 block break-all">
+                    Actual:{' '}
+                    {state.splashConfig.recursoPersonalizadoUrl
+                      ? state.splashConfig.recursoPersonalizadoUrl
+                      : `${DEFAULT_SPLASH_GIF_PATH} (MP4/WebM optimizado · 8 s)`}
+                  </span>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={splashUrlDraft}
+                      onChange={(e) => setSplashUrlDraft(e.target.value)}
+                      placeholder="Ruta o URL de GIF/MP4/WebM para sustituir..."
+                      aria-label="Ruta o URL de archivo animado"
+                      className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-[#1E2B45]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateSplashAsset(splashUrlDraft)}
+                      className="shrink-0 rounded-lg bg-[#273758] px-2.5 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                    >
+                      Aplicar
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <label className="text-[11px] font-bold text-[#273758] underline cursor-pointer">
+                      Cargar archivo local (Demo)
+                      <input
+                        type="file"
+                        accept=".gif,image/gif,video/mp4,video/webm"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const objectUrl = URL.createObjectURL(file);
+                          setSplashUrlDraft(objectUrl);
+                          updateSplashAsset(objectUrl);
+                        }}
+                      />
+                    </label>
+                    {state.splashConfig.recursoPersonalizadoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSplashUrlDraft('');
+                          resetSplashAsset();
+                        }}
+                        className="text-[11px] font-bold text-rose-700 cursor-pointer"
+                      >
+                        Restaurar oficial
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSplashPreview(true)}
+                  className="w-full rounded-xl bg-[#16223B] hover:bg-[#1E2E4F] py-2 text-xs font-extrabold text-[#B6E22E] cursor-pointer transition"
+                >
+                  Previsualizar animación
+                </button>
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={resetDemoData}
@@ -569,6 +830,14 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
           </div>
         )}
       </div>
+
+      {showSplashPreview && (
+        <SplashScreen
+          isPreview
+          config={state.splashConfig}
+          onDone={() => setShowSplashPreview(false)}
+        />
+      )}
 
       <WooCommerceCheckoutPage
         isOpen={Boolean(facilityCheckout)}
