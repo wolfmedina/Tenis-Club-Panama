@@ -84,6 +84,9 @@ export interface SuscripcionUsuario {
   fechaInicio?: string;
   vigenciaHasta?: string;
   origen: 'demo' | 'woocommerce';
+  ultimaTransaccionId?: string;
+  ultimoPagoFecha?: string;
+  metodoPagoResumen?: string;
 }
 
 export interface SolicitudInstructorUsuario {
@@ -109,6 +112,9 @@ export interface Organizacion {
   modulosHabilitados: Record<AppModuleId, boolean>;
   colorAcento?: string;
   esPublicaAutorizada?: boolean;
+  suscripcionVigenciaHasta?: string;
+  ultimaTransaccionId?: string;
+  precioMensualPlan?: number;
 }
 
 export interface Sede {

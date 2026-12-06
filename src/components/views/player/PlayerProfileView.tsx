@@ -48,8 +48,6 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
     updateUserPreferences,
     switchRole,
     resetSubscriptionDemo,
-    subscribePremiumDemo,
-    cancelSubscriptionDemo,
     resetDemoData,
     logout,
     showToast,
@@ -432,7 +430,7 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
 
         {/* Section: Suscripción y Membresía Oficial Tenis Club */}
         <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#5E8210]" />
               <h2 className="text-sm font-extrabold text-[#1E2B45]">
@@ -447,8 +445,10 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
               }`}
             >
               {currentUser.suscripcion?.planId === 'premium'
-                ? 'Plan Premium ($4.99/mes)'
-                : 'Jugador Free ($0.00)'}
+                ? currentUser.suscripcion?.complementoInstructor
+                  ? 'Premium + Instructor (B/. 7,98/mes)'
+                  : 'Plan Premium (B/. 4,99/mes)'
+                : 'Jugador Free (B/. 0,00)'}
             </span>
           </div>
 
@@ -456,15 +456,35 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
             <div className="flex justify-between">
               <span className="text-slate-500">Estado de cuenta:</span>
               <strong className="text-[#1E2B45]">
-                {currentUser.suscripcion?.planId === 'premium' ? 'Activo (Acceso total)' : 'Free (Básico)'}
+                {currentUser.suscripcion?.planId === 'premium'
+                  ? 'Activa (Renovación automática)'
+                  : 'Free (Básico)'}
               </strong>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Complemento Instructor:</span>
               <span className="font-bold text-[#1E2B45]">
-                {currentUser.suscripcion?.complementoInstructor ? 'Activo ($2.99/mes · Total $7.98)' : 'Inactivo'}
+                {currentUser.suscripcion?.complementoInstructor
+                  ? 'Activo (B/. 2,99/mes · Total B/. 7,98/mes)'
+                  : 'Inactivo'}
               </span>
             </div>
+            {currentUser.suscripcion?.planId === 'premium' && currentUser.suscripcion?.vigenciaHasta && (
+              <div className="flex justify-between">
+                <span className="text-slate-500">Próxima renovación:</span>
+                <strong className="text-[#273758] tabular-nums">
+                  {currentUser.suscripcion.vigenciaHasta}
+                </strong>
+              </div>
+            )}
+            {currentUser.suscripcion?.planId === 'premium' && currentUser.suscripcion?.ultimaTransaccionId && (
+              <div className="flex justify-between">
+                <span className="text-slate-500">Última transacción:</span>
+                <span className="font-bold text-[#1E2B45] tabular-nums">
+                  {currentUser.suscripcion.ultimaTransaccionId}
+                </span>
+              </div>
+            )}
             <p className="text-[10.5px] text-slate-500 pt-1 border-t border-slate-200">
               {currentUser.suscripcion?.planId === 'premium'
                 ? 'Tienes acceso a Mi Club, Academia, Ranking, Coach, Marcador y Marketplace.'
@@ -479,7 +499,7 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
               className="w-full rounded-xl bg-[#B6E22E] hover:bg-[#ACD638] py-2.5 text-xs font-extrabold text-[#16223B] flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition"
             >
               <Zap className="w-3.5 h-3.5" />
-              <span>Suscribirme a Premium por $4,99 al mes</span>
+              <span>Suscribirme a Premium por B/. 4,99 al mes</span>
             </button>
           ) : (
             <div className="space-y-2">
@@ -489,7 +509,7 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
                   onClick={() => setConfirmResetSub(true)}
                   className="w-full rounded-xl bg-slate-100 hover:bg-slate-200 py-2 text-xs font-bold text-slate-700 cursor-pointer"
                 >
-                  Restablecer suscripción de prueba (Volver a Free)
+                  Restablecer suscripción de prueba
                 </button>
               ) : (
                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-xs space-y-2 text-amber-900">
@@ -497,7 +517,7 @@ export const PlayerProfileView: React.FC<PlayerProfileViewProps> = ({
                     ¿Confirmas restablecer tu cuenta a Jugador Free?
                   </p>
                   <p className="text-[11px] text-amber-800">
-                    Se bloquearán los módulos Premium para que puedas volver a probar el paywall. Tus reservas se conservan.
+                    Se bloquearán los módulos Premium para que puedas volver a probar el paywall. Tus reservas, clases e historial se conservan.
                   </p>
                   <div className="flex gap-2">
                     <button

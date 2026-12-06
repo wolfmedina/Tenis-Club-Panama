@@ -17,6 +17,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import {
+  SubscriptionCheckoutModal,
+  type SubscriptionCheckoutPlanType,
+} from './SubscriptionCheckoutModal';
 
 interface InstructorApplicationModalProps {
   isOpen: boolean;
@@ -31,10 +35,7 @@ export const InstructorApplicationModal: React.FC<InstructorApplicationModalProp
     currentUser,
     submitInstructorApplication,
     reviewInstructorApplicationDemo,
-    activateInstructorAddonDemo,
-    subscribePremiumDemo,
     switchRole,
-    showToast,
   } = useApp();
 
   const [experienciaAnos, setExperienciaAnos] = useState<number>(
@@ -53,11 +54,12 @@ export const InstructorApplicationModal: React.FC<InstructorApplicationModalProp
     currentUser.solicitudInstructor?.telefonoContacto || currentUser.telefono || '+507 6241-8890'
   );
 
-  const [simulatedRejectionReason, setSimulatedRejectionReason] = useState(
+  const [simulatedRejectionReason] = useState(
     'Falta adjuntar copia de la certificación PTR o FPT'
   );
+  const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionCheckoutPlanType | null>(null);
 
-  if (!isOpen) return null;
+  if (!isOpen && !checkoutPlan) return null;
 
   const solEstado = currentUser.solicitudInstructor?.estado || 'ninguna';
   const hasPremium = currentUser.suscripcion?.planId === 'premium';
@@ -73,22 +75,14 @@ export const InstructorApplicationModal: React.FC<InstructorApplicationModalProp
     });
   };
 
-  const handleActivateAddon = () => {
-    if (!hasPremium) {
-      subscribePremiumDemo();
-    }
-    const res = activateInstructorAddonDemo();
-    if (res.ok) {
-      showToast('¡Perfil de instructor activado! Ahora puedes alternar entre Jugador e Instructor.');
-    }
-  };
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-[70] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-    >
+    <>
+      {isOpen && !checkoutPlan && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[70] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+        >
       <div className="bg-white w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl border border-slate-100 flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="bg-gradient-to-r from-[#1E2B45] to-[#2B3E63] p-5 text-white relative">
@@ -181,25 +175,46 @@ export const InstructorApplicationModal: React.FC<InstructorApplicationModalProp
               )}
 
               {solEstado === 'aprobada_pendiente_pago' && (
-                <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 space-y-2 text-blue-900">
+                <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 space-y-2.5 text-blue-900">
                   <p className="font-bold text-xs">
                     ¡Felicidades! Tu perfil profesional fue aprobado por la administración.
                   </p>
-                  <p className="text-[11px] text-blue-800">
-                    Para publicar tu perfil en el directorio y recibir reservas de alumnos, activa tu complemento profesional:
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleActivateAddon}
-                    className="w-full rounded-xl bg-[#273758] hover:bg-[#1f2d48] py-2.5 text-xs font-extrabold text-white flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
-                  >
-                    <Zap className="w-3.5 h-3.5 text-[#ACD638]" />
-                    <span>
-                      {hasPremium
-                        ? 'Activar complemento instructor por $2,99/mes'
-                        : 'Activar Plan Premium ($4.99) + Instructor ($2.99) = $7.98/mes'}
-                    </span>
-                  </button>
+                  {!hasPremium ? (
+                    <>
+                      <p className="text-[11px] text-blue-800">
+                        Requisito previo: necesitas una suscripción <strong>Tenis Club Premium activa (B/. 4,99/mes)</strong> antes de contratar el Complemento Profesional de Instructor (B/. 2,99/mes · Total B/. 7,98/mes).
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutPlan('premium')}
+                        className="w-full rounded-xl bg-[#B6E22E] hover:bg-[#ACD638] py-2.5 text-xs font-extrabold text-[#16223B] flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                      >
+                        <Zap className="w-3.5 h-3.5" />
+                        <span>1. Suscribirme a Premium (B/. 4,99/mes)</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full rounded-xl bg-slate-200 py-2 text-[11px] font-bold text-slate-500 cursor-not-allowed"
+                      >
+                        2. Contratar complemento instructor (B/. 2,99/mes) — Requiere Premium
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[11px] text-blue-800">
+                        Tu suscripción Premium (B/. 4,99/mes) está activa. Contrata ahora tu complemento profesional por <strong>B/. 2,99/mes</strong> (total mensual consolidado: <strong>B/. 7,98/mes</strong>).
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutPlan('instructor_addon')}
+                        className="w-full rounded-xl bg-[#273758] hover:bg-[#1f2d48] py-2.5 text-xs font-extrabold text-white flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                      >
+                        <Zap className="w-3.5 h-3.5 text-[#ACD638]" />
+                        <span>Contratar complemento instructor — B/. 2,99/mes</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -357,5 +372,15 @@ export const InstructorApplicationModal: React.FC<InstructorApplicationModalProp
         </div>
       </div>
     </div>
+      )}
+
+      <SubscriptionCheckoutModal
+        isOpen={Boolean(checkoutPlan)}
+        planType={checkoutPlan || 'instructor_addon'}
+        moduleName="Perfil Profesional de Instructor"
+        onCancel={() => setCheckoutPlan(null)}
+        onCompleteSuccess={() => setCheckoutPlan(null)}
+      />
+    </>
   );
 };

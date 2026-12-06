@@ -43,6 +43,10 @@ import {
 } from '../../utils/tennisLogic';
 import { HeaderBar } from '../HeaderBar';
 import { PlayerAvatar } from '../VisualAssets';
+import {
+  WooCommerceCheckoutPage,
+  type FacilityCheckoutConfig,
+} from '../WooCommerceCheckoutPage';
 
 export type AdminTab = 'inicio' | 'reservas' | 'clases' | 'canchas' | 'mantenimiento' | 'perfil';
 
@@ -103,6 +107,7 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
   const [showMaintModal, setShowMaintModal] = useState(false);
   const [showClassModal, setShowClassModal] = useState(false);
   const [editingTarifaCancha, setEditingTarifaCancha] = useState<Cancha | null>(null);
+  const [facilityCheckout, setFacilityCheckout] = useState<FacilityCheckoutConfig | null>(null);
 
   // Form states
   const sedeCanchas = useMemo(
@@ -1184,6 +1189,72 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
 
         {activeTab === 'perfil' && (
           <div className="space-y-3">
+            {/* Afiliación de instalación vía WooCommerce DEMO (/pagos/checkout) */}
+            {(() => {
+              const org = state.organizaciones.find((o) => o.id === activeSede.organizacionId);
+              if (!org) return null;
+              return (
+                <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-extrabold text-[#1E2B45]">
+                      Afiliación de instalación
+                    </h2>
+                    <span className="rounded-full bg-[#ECFCCB] border border-[#ACD638] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4E7006] uppercase">
+                      {org.planComercial} · {org.planEdicion}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Organización: <strong className="text-[#1E2B45]">{org.nombre}</strong>
+                    {org.suscripcionVigenciaHasta
+                      ? ` · Próxima renovación: ${org.suscripcionVigenciaHasta}`
+                      : ''}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFacilityCheckout({
+                          orgId: org.id,
+                          orgName: org.nombre,
+                          planEdicion: 'essential',
+                          planComercial: 'Básico',
+                          precioMensual: 29.0,
+                        })
+                      }
+                      className="rounded-xl border border-slate-200 bg-[#F4F6F9] hover:bg-slate-200 p-2.5 text-left cursor-pointer"
+                    >
+                      <span className="block text-xs font-extrabold text-[#1E2B45]">
+                        Plan Essential
+                      </span>
+                      <span className="block text-[10.5px] font-bold text-[#5E8210]">
+                        B/. 29,00 / mes
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFacilityCheckout({
+                          orgId: org.id,
+                          orgName: org.nombre,
+                          planEdicion: 'plus',
+                          planComercial: 'Club Pro',
+                          precioMensual: 49.0,
+                        })
+                      }
+                      className="rounded-xl border border-[#ACD638] bg-[#F7FCEB] hover:bg-[#ECFCCB] p-2.5 text-left cursor-pointer"
+                    >
+                      <span className="block text-xs font-extrabold text-[#16223B]">
+                        Essential + Plus
+                      </span>
+                      <span className="block text-[10.5px] font-bold text-[#4E7006]">
+                        B/. 49,00 / mes
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-100 space-y-2.5">
               <h2 className="text-sm font-extrabold text-[#1E2B45]">Sub-rol operativo de sede</h2>
               <div className="grid grid-cols-2 gap-2">
@@ -1828,6 +1899,14 @@ export const AdminMobileView: React.FC<AdminMobileViewProps> = ({
           </div>
         </div>
       )}
+
+      <WooCommerceCheckoutPage
+        isOpen={Boolean(facilityCheckout)}
+        planType="facility_affiliation"
+        facilityConfig={facilityCheckout || undefined}
+        onCancel={() => setFacilityCheckout(null)}
+        onCompleteSuccess={() => setFacilityCheckout(null)}
+      />
     </div>
   );
 };

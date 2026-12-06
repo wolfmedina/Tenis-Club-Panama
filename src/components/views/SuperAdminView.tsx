@@ -18,6 +18,10 @@ import { DEMO_INTEGRATION_STATUSES } from '../../integrations/contracts';
 import { MODULE_LABELS, validateModuleToggle } from '../../utils/tennisLogic';
 import { HeaderBar } from '../HeaderBar';
 import { PlayerAvatar } from '../VisualAssets';
+import {
+  WooCommerceCheckoutPage,
+  type FacilityCheckoutConfig,
+} from '../WooCommerceCheckoutPage';
 
 export type SuperAdminTab = 'dashboard' | 'organizaciones' | 'disputas' | 'config';
 
@@ -51,6 +55,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
   } = useApp();
 
   const [selectedOrgId, setSelectedOrgId] = useState(state.organizaciones[0]?.id || 'org_tcp');
+  const [facilityCheckout, setFacilityCheckout] = useState<FacilityCheckoutConfig | null>(null);
 
   const totalIngresosBrutos = state.reservas
     .filter((r) => r.pagoEstado === 'Aprobado')
@@ -270,6 +275,22 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                       Plan Essential + Plus
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFacilityCheckout({
+                        orgId: targetOrg.id,
+                        orgName: targetOrg.nombre,
+                        planEdicion: targetOrg.planEdicion,
+                        planComercial: targetOrg.planEdicion === 'plus' ? 'Club Pro' : 'Básico',
+                        precioMensual: targetOrg.planEdicion === 'plus' ? 49.0 : 29.0,
+                      })
+                    }
+                    className="w-full rounded-xl bg-[#16223B] hover:bg-[#1E2E4F] py-2 text-xs font-extrabold text-[#B6E22E] cursor-pointer transition"
+                  >
+                    Simular checkout de afiliación ({targetOrg.planEdicion === 'plus' ? 'B/. 49,00/mes' : 'B/. 29,00/mes'})
+                  </button>
 
                   <p className="text-[11px] text-slate-500">
                     Desactivar un módulo bloquea su acceso y guarda sus datos históricos sin borrarlos.
@@ -548,6 +569,14 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
           </div>
         )}
       </div>
+
+      <WooCommerceCheckoutPage
+        isOpen={Boolean(facilityCheckout)}
+        planType="facility_affiliation"
+        facilityConfig={facilityCheckout || undefined}
+        onCancel={() => setFacilityCheckout(null)}
+        onCompleteSuccess={() => setFacilityCheckout(null)}
+      />
     </div>
   );
 };

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { InstructorApplicationModal } from './InstructorApplicationModal';
+import { SubscriptionCheckoutModal } from './SubscriptionCheckoutModal';
 
 interface SubscriptionPaywallModalProps {
   moduleName?: string;
@@ -30,22 +31,16 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
   onClose,
   onSuccess,
 }) => {
-  const { subscribePremiumDemo, showToast } = useApp();
+  const { showToast } = useApp();
   const [simulateError, setSimulateError] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
   const [showInstructorModal, setShowInstructorModal] = useState(false);
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
 
-  if (!isOpen && !showInstructorModal) return null;
+  if (!isOpen && !showInstructorModal && !showCheckoutModal) return null;
 
-  const handleSimulateSuccess = () => {
-    setIsProcessing(true);
+  const handleOpenCheckout = () => {
     setSimulateError(false);
-    setTimeout(() => {
-      subscribePremiumDemo();
-      setIsProcessing(false);
-      if (onSuccess) onSuccess();
-      onClose();
-    }, 600);
+    setShowCheckoutModal(true);
   };
 
   const handleSimulateFailure = () => {
@@ -55,7 +50,7 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
 
   return (
     <>
-      {isOpen && (
+      {isOpen && !showCheckoutModal && (
       <div
         role="dialog"
         aria-modal="true"
@@ -202,12 +197,11 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
           <div className="p-4 bg-slate-50 border-t border-slate-100 space-y-2">
             <button
               type="button"
-              disabled={isProcessing}
-              onClick={handleSimulateSuccess}
-              className="w-full rounded-2xl bg-[#B6E22E] hover:bg-[#ACD638] disabled:bg-slate-200 py-3.5 text-sm font-extrabold text-[#16223B] flex items-center justify-center gap-2 shadow-sm cursor-pointer transition"
+              onClick={handleOpenCheckout}
+              className="w-full rounded-2xl bg-[#B6E22E] hover:bg-[#ACD638] py-3.5 text-sm font-extrabold text-[#16223B] flex items-center justify-center gap-2 shadow-sm cursor-pointer transition"
             >
               <Zap className="w-4 h-4" />
-              <span>{isProcessing ? 'Activando...' : 'Suscríbete ahora'}</span>
+              <span>Suscríbete ahora</span>
             </button>
 
             <div className="flex gap-2">
@@ -230,6 +224,21 @@ export const SubscriptionPaywallModal: React.FC<SubscriptionPaywallModalProps> =
         </div>
       </div>
       )}
+
+      <SubscriptionCheckoutModal
+        isOpen={showCheckoutModal}
+        planType="premium"
+        moduleName={moduleName}
+        onCancel={() => {
+          setShowCheckoutModal(false);
+          onClose();
+        }}
+        onCompleteSuccess={() => {
+          setShowCheckoutModal(false);
+          if (onSuccess) onSuccess();
+          onClose();
+        }}
+      />
 
       <InstructorApplicationModal
         isOpen={showInstructorModal}

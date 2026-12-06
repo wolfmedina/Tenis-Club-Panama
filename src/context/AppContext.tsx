@@ -357,7 +357,12 @@ interface AppContextValue {
   updateServiceFee: (pct: number) => void;
   togglePatrocinio: (id: string) => void;
   reviewReservationPayment: (reservaId: string, decision: 'aprobar' | 'rechazar', motivo?: string) => void;
-  subscribePremiumDemo: () => void;
+  subscribePremiumDemo: (paymentMeta?: {
+    transactionId?: string;
+    paidAt?: string;
+    nextRenewal?: string;
+    metodoResumen?: string;
+  }) => void;
   cancelSubscriptionDemo: () => void;
   resetSubscriptionDemo: () => void;
   submitInstructorApplication: (input: {
@@ -368,7 +373,21 @@ interface AppContextValue {
     telefonoContacto?: string;
   }) => void;
   reviewInstructorApplicationDemo: (decision: 'aprobar' | 'rechazar', motivo?: string) => void;
-  activateInstructorAddonDemo: () => { ok: boolean; error?: string };
+  activateInstructorAddonDemo: (paymentMeta?: {
+    transactionId?: string;
+    paidAt?: string;
+    nextRenewal?: string;
+    metodoResumen?: string;
+  }) => { ok: boolean; error?: string };
+  activateFacilityPlanDemo: (input: {
+    orgId: string;
+    planEdicion: EditionPlan;
+    planComercial: 'Básico' | 'Club Pro' | 'Institucional';
+    precioMensual: number;
+    transactionId?: string;
+    paidAt?: string;
+    nextRenewal?: string;
+  }) => { ok: boolean };
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -3787,40 +3806,72 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
-  const subscribePremiumDemo = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      usuarios: prev.usuarios.map((u) => {
-        if (u.id !== prev.currentUserId) return u;
-        return {
-          ...u,
-          suscripcion: {
-            planId: 'premium',
-            estado: 'active',
-            precioMensual: 4.99,
-            complementoInstructor: u.suscripcion?.complementoInstructor || false,
-            fechaInicio: new Date().toISOString(),
-            vigenciaHasta: '2026-12-31',
-            origen: 'demo',
+  const subscribePremiumDemo = useCallback(
+    (paymentMeta?: {
+      transactionId?: string;
+      paidAt?: string;
+      nextRenewal?: string;
+      metodoResumen?: string;
+    }) => {
+      const now = new Date();
+      const nextMonth = new Date(now);
+      nextMonth.setMonth(nextMonth.getMonth() + 1);
+      const txId = paymentMeta?.transactionId || `WC-DEMO-${Math.floor(100000 + Math.random() * 899999)}`;
+      const paidAt = paymentMeta?.paidAt || now.toISOString();
+      const nextRenewal = paymentMeta?.nextRenewal || nextMonth.toISOString().slice(0, 10);
+      const metodoResumen = paymentMeta?.metodoResumen || 'Visa Demo •••• 4242';
+
+      setState((prev) => ({
+        ...prev,
+        usuarios: prev.usuarios.map((u) => {
+          if (u.id !== prev.currentUserId) return u;
+          const hasAddon = Boolean(u.suscripcion?.complementoInstructor);
+          return {
+            ...u,
+            suscripcion: {
+              planId: 'premium',
+              estado: 'active',
+              precioMensual: hasAddon ? 7.98 : 4.99,
+              complementoInstructor: hasAddon,
+              fechaInicio: paidAt,
+              vigenciaHasta: nextRenewal,
+              origen: 'woocommerce',
+              ultimaTransaccionId: txId,
+              ultimoPagoFecha: paidAt,
+              metodoPagoResumen: metodoResumen,
+            },
+          };
+        }),
+        notificaciones: [
+          {
+            id: `not_${Date.now()}`,
+            usuarioId: prev.currentUserId,
+            titulo: '¡Bienvenido a Tenis Club Premium!',
+            mensaje:
+              'Acceso total desbloqueado a Mi Club, Academia, Ranking, Coach, Marcador y Marketplace.',
+            categoria: 'Sistema',
+            leida: false,
+            fechaTexto: 'Ahora',
           },
-        };
-      }),
-      notificaciones: [
-        {
-          id: `not_${Date.now()}`,
-          usuarioId: prev.currentUserId,
-          titulo: '¡Bienvenido a Tenis Club Premium!',
-          mensaje:
-            'Acceso total desbloqueado a Mi Club, Academia, Ranking, Coach, Marcador y Marketplace.',
-          categoria: 'Sistema',
-          leida: false,
-          fechaTexto: 'Ahora',
-        },
-        ...prev.notificaciones,
-      ],
-    }));
-    showToast('¡Suscripción Premium activada exitosamente!');
-  }, [showToast]);
+          ...prev.notificaciones,
+        ],
+        auditoria: [
+          {
+            id: `aud_${Date.now()}`,
+            fecha: paidAt.slice(0, 16).replace('T', ' '),
+            actor: 'Webhook WooCommerce (DEMO)',
+            rol: 'superadmin',
+            accion: 'Suscripción Premium activada',
+            detalle: `Tx ${txId} · Plan Premium B/. 4,99/mes · Próxima renovación ${nextRenewal}`,
+            sedeId: prev.activeSedeId,
+          },
+          ...prev.auditoria,
+        ],
+      }));
+      showToast('¡Tu membresía Premium ha sido activada!');
+    },
+    [showToast]
+  );
 
   const resetSubscriptionDemo = useCallback(() => {
     setState((prev) => ({
@@ -3923,77 +3974,185 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
-  const activateInstructorAddonDemo = useCallback(() => {
-    let success = false;
-    setState((prev) => {
-      const u = prev.usuarios.find((user) => user.id === prev.currentUserId);
-      if (!u) return prev;
-      if (u.suscripcion?.planId !== 'premium') {
-        return prev;
-      }
-      success = true;
+  const activateInstructorAddonDemo = useCallback(
+    (paymentMeta?: {
+      transactionId?: string;
+      paidAt?: string;
+      nextRenewal?: string;
+      metodoResumen?: string;
+    }) => {
+      const now = new Date();
+      const nextMonth = new Date(now);
+      nextMonth.setMonth(nextMonth.getMonth() + 1);
+      const txId = paymentMeta?.transactionId || `WC-DEMO-${Math.floor(100000 + Math.random() * 899999)}`;
+      const paidAt = paymentMeta?.paidAt || now.toISOString();
+      const nextRenewal = paymentMeta?.nextRenewal || nextMonth.toISOString().slice(0, 10);
+      const metodoResumen = paymentMeta?.metodoResumen || 'Visa Demo •••• 4242';
 
-      const exists = prev.instructores.some((inst) => inst.usuarioId === u.id);
-      const updatedInstructores = exists
-        ? prev.instructores
-        : [
-            ...prev.instructores,
+      let success = false;
+      setState((prev) => {
+        const u = prev.usuarios.find((user) => user.id === prev.currentUserId);
+        if (!u) return prev;
+        if (u.suscripcion?.planId !== 'premium') {
+          return prev;
+        }
+        success = true;
+
+        const exists = prev.instructores.some((inst) => inst.usuarioId === u.id);
+        const updatedInstructores = exists
+          ? prev.instructores
+          : [
+              ...prev.instructores,
+              {
+                id: `inst_${u.id}`,
+                usuarioId: u.id,
+                nombre: u.nombre,
+                titulo: `Entrenador Certificado · ${
+                  u.solicitudInstructor?.especialidad || 'Tenis Pro'
+                }`,
+                sedePrincipalId: 'sede_tcp',
+                sedesAutorizadas: ['sede_tcp', 'sede_pacifico', 'sede_balboa'],
+                especialidades: [
+                  u.solicitudInstructor?.especialidad || 'Técnica y Táctica',
+                  'Adultos y Junior',
+                ],
+                certificaciones: [
+                  u.solicitudInstructor?.certificaciones || 'Certificación FPT / PTR (Demo)',
+                ],
+                tiposClase: ['Privadas' as const, 'Grupales' as const],
+                precioBase: u.solicitudInstructor?.tarifaHora || 35,
+                rating: 5.0,
+                resenasCount: 1,
+                disponibleHoy: true,
+                proximaSlotTexto: 'Hoy 16:00',
+                verificado: true,
+                avatarSeed: u.avatarSeed || 'instructor',
+                horariosDisponibles: ['08:00', '10:00', '16:00', '18:00'],
+              },
+            ];
+
+        return {
+          ...prev,
+          instructores: updatedInstructores,
+          usuarios: prev.usuarios.map((user) => {
+            if (user.id !== prev.currentUserId) return user;
+            return {
+              ...user,
+              suscripcion: {
+                ...user.suscripcion!,
+                planId: 'premium',
+                estado: 'active',
+                precioMensual: 7.98,
+                complementoInstructor: true,
+                vigenciaHasta: user.suscripcion?.vigenciaHasta || nextRenewal,
+                origen: 'woocommerce',
+                ultimaTransaccionId: txId,
+                ultimoPagoFecha: paidAt,
+                metodoPagoResumen: metodoResumen,
+              },
+              solicitudInstructor: {
+                ...user.solicitudInstructor!,
+                estado: 'activa',
+              },
+            };
+          }),
+          auditoria: [
             {
-              id: `inst_${u.id}`,
-              usuarioId: u.id,
-              nombre: u.nombre,
-              titulo: `Entrenador Certificado · ${
-                u.solicitudInstructor?.especialidad || 'Tenis Pro'
-              }`,
-              sedePrincipalId: 'sede_tcp',
-              sedesAutorizadas: ['sede_tcp', 'sede_pacifico', 'sede_balboa'],
-              especialidades: [
-                u.solicitudInstructor?.especialidad || 'Técnica y Táctica',
-                'Adultos y Junior',
-              ],
-              certificaciones: [
-                u.solicitudInstructor?.certificaciones || 'Certificación FPT / PTR (Demo)',
-              ],
-              tiposClase: ['Privadas' as const, 'Grupales' as const],
-              precioBase: u.solicitudInstructor?.tarifaHora || 35,
-              rating: 5.0,
-              resenasCount: 1,
-              disponibleHoy: true,
-              proximaSlotTexto: 'Hoy 16:00',
-              verificado: true,
-              avatarSeed: u.avatarSeed || 'instructor',
-              horariosDisponibles: ['08:00', '10:00', '16:00', '18:00'],
+              id: `aud_${Date.now()}`,
+              fecha: paidAt.slice(0, 16).replace('T', ' '),
+              actor: 'Webhook WooCommerce (DEMO)',
+              rol: 'superadmin',
+              accion: 'Complemento Instructor activado',
+              detalle: `Tx ${txId} · Complemento B/. 2,99/mes · Total mensual B/. 7,98`,
+              sedeId: prev.activeSedeId,
             },
-          ];
+            ...prev.auditoria,
+          ],
+        };
+      });
 
-      return {
-        ...prev,
-        instructores: updatedInstructores,
-        usuarios: prev.usuarios.map((user) => {
-          if (user.id !== prev.currentUserId) return user;
-          return {
-            ...user,
-            suscripcion: {
-              ...user.suscripcion!,
-              complementoInstructor: true,
-            },
-            solicitudInstructor: {
-              ...user.solicitudInstructor!,
-              estado: 'activa',
-            },
-          };
-        }),
-      };
-    });
+      if (success) {
+        showToast('¡Complemento de Instructor activado! Total mensual: B/. 7,98.');
+        return { ok: true };
+      } else {
+        showToast('Debes tener el Plan Premium activo antes de activar el complemento.', 'error');
+        return { ok: false, error: 'Plan Premium requerido' };
+      }
+    },
+    [showToast]
+  );
 
-    if (success) {
-      showToast('¡Complemento de Instructor activado! Perfil profesional listo.');
+  const activateFacilityPlanDemo = useCallback(
+    (input: {
+      orgId: string;
+      planEdicion: EditionPlan;
+      planComercial: 'Básico' | 'Club Pro' | 'Institucional';
+      precioMensual: number;
+      transactionId?: string;
+      paidAt?: string;
+      nextRenewal?: string;
+    }) => {
+      const now = new Date();
+      const nextMonth = new Date(now);
+      nextMonth.setMonth(nextMonth.getMonth() + 1);
+      const txId = input.transactionId || `WC-DEMO-${Math.floor(100000 + Math.random() * 899999)}`;
+      const paidAt = input.paidAt || now.toISOString();
+      const nextRenewal = input.nextRenewal || nextMonth.toISOString().slice(0, 10);
+
+      setState((prev) => {
+        const nextMods = { ...prev.organizaciones.find((o) => o.id === input.orgId)?.modulosHabilitados } as Record<AppModuleId, boolean>;
+        // Update edition modules consistently with selected plan
+        const targetOrg = prev.organizaciones.find((o) => o.id === input.orgId);
+        const essentialIds: AppModuleId[] = [
+          'partidos_ranking',
+          'comunidad_basica',
+          'clases',
+          'mi_club',
+          'marcador_personal',
+          'lista_espera',
+        ];
+        if (targetOrg) {
+          (Object.keys(targetOrg.modulosHabilitados) as AppModuleId[]).forEach((mod) => {
+            nextMods[mod] = input.planEdicion === 'plus' ? true : essentialIds.includes(mod);
+          });
+        }
+
+        return {
+          ...prev,
+          organizaciones: prev.organizaciones.map((o) =>
+            o.id === input.orgId
+              ? {
+                  ...o,
+                  activa: true,
+                  planEdicion: input.planEdicion,
+                  planComercial: input.planComercial,
+                  modulosHabilitados: targetOrg ? nextMods : o.modulosHabilitados,
+                  suscripcionVigenciaHasta: nextRenewal,
+                  ultimaTransaccionId: txId,
+                  precioMensualPlan: input.precioMensual,
+                }
+              : o
+          ),
+          auditoria: [
+            {
+              id: `aud_${Date.now()}`,
+              fecha: paidAt.slice(0, 16).replace('T', ' '),
+              actor: 'Webhook WooCommerce (DEMO)',
+              rol: 'superadmin',
+              accion: 'Afiliación de instalación activada',
+              detalle: `Tx ${txId} · ${targetOrg?.nombre || input.orgId} · Plan ${input.planComercial} (${input.planEdicion.toUpperCase()}) B/. ${input.precioMensual.toFixed(2)}/mes`,
+              sedeId: prev.activeSedeId,
+            },
+            ...prev.auditoria,
+          ],
+        };
+      });
+
+      showToast(`Afiliación ${input.planComercial} activada para la instalación.`);
       return { ok: true };
-    } else {
-      showToast('Debes tener el Plan Premium activo antes de activar el complemento.', 'error');
-      return { ok: false, error: 'Plan Premium requerido' };
-    }
-  }, [showToast]);
+    },
+    [showToast]
+  );
 
   const value: AppContextValue = {
     state,
@@ -4109,6 +4268,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     submitInstructorApplication,
     reviewInstructorApplicationDemo,
     activateInstructorAddonDemo,
+    activateFacilityPlanDemo,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
