@@ -19,7 +19,10 @@ import {
   DEFAULT_SPLASH_GIF_PATH,
   SPLASH_FREQUENCY_LABELS,
 } from '../../data/splashConfig';
-import { isValidYouTubeUrl } from '../../data/videoLocations';
+import {
+  DEMO_VIDEO_DEFAULT_URL,
+  isValidYouTubeUrl,
+} from '../../data/videoLocations';
 import { DEMO_INTEGRATION_STATUSES } from '../../integrations/contracts';
 import type { SplashFrequency } from '../../types/tennis';
 import { MODULE_LABELS, validateModuleToggle } from '../../utils/tennisLogic';
@@ -63,6 +66,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
     toggleVideoSimulationMode,
     toggleVideoLocation,
     updateVideoLocationUrl,
+    updateDemoDefaultVideoUrl,
     toggleSplashEnabled,
     updateSplashFrequency,
     updateSplashAsset,
@@ -629,7 +633,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                   <div className="pr-2">
                     <span className="font-bold text-[#1E2B45] block">Modo simulación DEMO</span>
                     <span className="text-[10.5px] text-slate-500">
-                      En modo usuario normal se ocultan ubicaciones sin enlace YouTube válido
+                      En modo usuario normal se ocultan ubicaciones sin enlace individual
                     </span>
                   </div>
                   <button
@@ -643,6 +647,26 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                   >
                     {state.videoConfig.modoSimulacionDemo ? 'Simulación ON' : 'Modo Normal'}
                   </button>
+                </div>
+
+                <div className="rounded-xl bg-[#F4F6F9] px-3 py-2 space-y-1">
+                  <label
+                    htmlFor="demo-video-default-url"
+                    className="font-bold text-[#1E2B45] block"
+                  >
+                    Video DEMO predeterminado (DEMO_VIDEO_DEFAULT_URL)
+                  </label>
+                  <input
+                    id="demo-video-default-url"
+                    type="url"
+                    value={state.videoConfig.demoDefaultUrl ?? DEMO_VIDEO_DEFAULT_URL}
+                    onChange={(e) => updateDemoDefaultVideoUrl(e.target.value)}
+                    placeholder={DEMO_VIDEO_DEFAULT_URL}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-[#1E2B45]"
+                  />
+                  <span className="text-[10px] text-slate-500 block">
+                    Se reproduce automáticamente cuando una ubicación aún no tiene un video individual asignado.
+                  </span>
                 </div>
               </div>
 

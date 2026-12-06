@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Film, Play, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { buildSafeYouTubeEmbedUrl, canShowVideoLocation } from '../data/videoLocations';
@@ -12,16 +12,37 @@ export const VideoPlayerModal: React.FC = () => {
     isModuleEnabled,
   } = useApp();
 
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const stopEmbeddedPlayer = useCallback(() => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func: 'stopVideo', args: '' }),
+        '*'
+      );
+    } catch {
+      // Ignore cross-origin frame restrictions on teardown
+    }
+  }, []);
+
+  const handleClose = useCallback(() => {
+    stopEmbeddedPlayer();
+    closeVideoModal();
+  }, [closeVideoModal, stopEmbeddedPlayer]);
+
   useEffect(() => {
     if (!activeVideoLocationId) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        closeVideoModal();
+        handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeVideoLocationId, closeVideoModal]);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      stopEmbeddedPlayer();
+    };
+  }, [activeVideoLocationId, handleClose, stopEmbeddedPlayer]);
 
   if (!activeVideoLocationId) return null;
 
@@ -40,7 +61,7 @@ export const VideoPlayerModal: React.FC = () => {
     return null;
   }
 
-  const { location, videoId, isSimulation } = visibility;
+  const { location, videoId, isUsingDemoDefault } = visibility;
 
   return (
     <div
@@ -48,7 +69,8 @@ export const VideoPlayerModal: React.FC = () => {
       aria-modal="true"
       aria-labelledby="video-player-modal-title"
       data-testid="video-player-modal"
-      onClick={closeVideoModal}
+      data-video-id={videoId || ''}
+      onClick={handleClose}
       className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in"
     >
       <div
@@ -70,9 +92,9 @@ export const VideoPlayerModal: React.FC = () => {
               </h2>
               <div className="flex items-center gap-2 text-[10.5px] text-white/70">
                 <span>Tennis Club · Video contextual</span>
-                {isSimulation && (
-                  <span className="rounded-full bg-amber-400/20 border border-amber-300/40 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-200">
-                    Simulación DEMO
+                {isUsingDemoDefault && (
+                  <span className="rounded-full bg-[#B6E22E]/20 border border-[#B6E22E]/40 px-2 py-0.5 text-[9.5px] font-extrabold text-[#D9F97A]">
+                    Video DEMO
                   </span>
                 )}
               </div>
@@ -81,7 +103,7 @@ export const VideoPlayerModal: React.FC = () => {
 
           <button
             type="button"
-            onClick={closeVideoModal}
+            onClick={handleClose}
             aria-label="Cerrar reproductor"
             className="min-h-[40px] min-w-[40px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer transition"
           >
@@ -93,17 +115,17 @@ export const VideoPlayerModal: React.FC = () => {
         <div className="relative w-full aspect-video bg-[#0B1222]">
           {videoId ? (
             <iframe
-              key={videoId}
+              ref={iframeRef}
+              key={`${activeVideoLocationId}-${videoId}`}
               src={buildSafeYouTubeEmbedUrl(videoId)}
               title={location.titulo}
               className="w-full h-full border-0"
-              allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
             />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-5 sm:p-8 text-center relative overflow-hidden bg-gradient-to-br from-[#14223F] via-[#1B2F56] to-[#0E172B]">
-              {/* Subtle court line geometry */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-4 border border-white/10 rounded-2xl"
@@ -114,7 +136,7 @@ export const VideoPlayerModal: React.FC = () => {
               />
 
               <span className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-200 mb-3">
-                Vista de simulación DEMO · Sin enlace YouTube asignado
+                Sin enlace YouTube configurado
               </span>
 
               <div className="relative z-10 w-14 h-14 rounded-full bg-[#B6E22E] text-[#16223B] flex items-center justify-center shadow-lg mb-3">
@@ -134,13 +156,13 @@ export const VideoPlayerModal: React.FC = () => {
         {/* Footer */}
         <div className="px-4 py-3 bg-[#15213C] border-t border-white/10 flex items-center justify-between gap-3 text-[11px] text-white/70">
           <span className="truncate">
-            {videoId
-              ? 'Reproducción oficial vía YouTube · Sin reproducción automática'
-              : 'Espacio listo para vincular enlace oficial de YouTube en formato 16:9.'}
+            {isUsingDemoDefault
+              ? 'Video demostrativo predeterminado · Privacidad mejorada YouTube'
+              : 'Reproducción oficial vía YouTube · Privacidad mejorada'}
           </span>
           <button
             type="button"
-            onClick={closeVideoModal}
+            onClick={handleClose}
             className="shrink-0 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-bold text-white cursor-pointer transition"
           >
             Cerrar

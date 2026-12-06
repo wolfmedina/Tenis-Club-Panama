@@ -58,11 +58,14 @@ export function isValidYouTubeUrl(url: string | undefined | null): boolean {
   return extractYouTubeVideoId(url) !== null;
 }
 
+export const DEMO_VIDEO_DEFAULT_URL = 'https://youtu.be/ey2gi47e5Wg';
+
 /**
- * Builds a clean official YouTube embed URL without autoplay.
+ * Builds a privacy-enhanced YouTube embed URL with autoplay and inline playback
+ * (mounted only after explicit user interaction inside VideoPlayerModal).
  */
 export function buildSafeYouTubeEmbedUrl(videoId: string): string {
-  return `https://www.youtube.com/embed/${videoId}?rel=0&playsinline=1&modestbranding=1`;
+  return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`;
 }
 
 export const VIDEO_LOCATIONS_SEED: VideoLocationConfig[] = [
@@ -281,6 +284,7 @@ export function createDefaultVideoConfig(): VideoSystemConfig {
   return {
     habilitadoGlobal: true,
     modoSimulacionDemo: true,
+    demoDefaultUrl: DEMO_VIDEO_DEFAULT_URL,
     ubicaciones: VIDEO_LOCATIONS_SEED.map((loc) => ({
       ...loc,
       perfilesAutorizados: [...loc.perfilesAutorizados],
@@ -293,16 +297,18 @@ export interface VideoVisibilityResult {
   location: VideoLocationConfig | null;
   videoId: string | null;
   isSimulation: boolean;
+  isUsingDemoDefault: boolean;
 }
 
 /**
  * Evaluates whether a contextual video button should render for the active
  * user role, organization module settings, and global/location visibility rules.
  *
- * - Normal user mode (modoSimulacionDemo = false): locations without a valid
- *   YouTube URL are strictly hidden (returns visible: false, leaving zero gaps).
- * - DEMO simulation mode (modoSimulacionDemo = true): active locations without
- *   a YouTube URL render and open a clearly marked DEMO simulation preview.
+ * - Individual location YouTube URL always takes priority over DEMO_VIDEO_DEFAULT_URL.
+ * - DEMO mode (modoSimulacionDemo = true): active locations without an individual URL
+ *   automatically fall back to the centralized DEMO_VIDEO_DEFAULT_URL.
+ * - Normal mode (modoSimulacionDemo = false): locations without an individual YouTube URL
+ *   remain hidden until configured by Super Admin.
  * - Watching a video NEVER unlocks Premium or alters subscriptions.
  */
 export function canShowVideoLocation(
@@ -312,30 +318,75 @@ export function canShowVideoLocation(
   isOrgModuleEnabled?: (moduleId: AppModuleId) => boolean
 ): VideoVisibilityResult {
   if (!config || !config.habilitadoGlobal) {
-    return { visible: false, location: null, videoId: null, isSimulation: false };
+    return {
+      visible: false,
+      location: null,
+      videoId: null,
+      isSimulation: false,
+      isUsingDemoDefault: false,
+    };
   }
 
   const location = config.ubicaciones.find((u) => u.id === locationId) || null;
   if (!location || !location.activo) {
-    return { visible: false, location: null, videoId: null, isSimulation: false };
+    return {
+      visible: false,
+      location: null,
+      videoId: null,
+      isSimulation: false,
+      isUsingDemoDefault: false,
+    };
   }
 
   if (!location.perfilesAutorizados.includes(role)) {
-    return { visible: false, location, videoId: null, isSimulation: false };
+    return {
+      visible: false,
+      location,
+      videoId: null,
+      isSimulation: false,
+      isUsingDemoDefault: false,
+    };
   }
 
   if (location.appModuleId && isOrgModuleEnabled && !isOrgModuleEnabled(location.appModuleId)) {
-    return { visible: false, location, videoId: null, isSimulation: false };
+    return {
+      visible: false,
+      location,
+      videoId: null,
+      isSimulation: false,
+      isUsingDemoDefault: false,
+    };
   }
 
-  const videoId = extractYouTubeVideoId(location.youtubeUrl);
-  if (videoId) {
-    return { visible: true, location, videoId, isSimulation: false };
+  const individualVideoId = extractYouTubeVideoId(location.youtubeUrl);
+  if (individualVideoId) {
+    return {
+      visible: true,
+      location,
+      videoId: individualVideoId,
+      isSimulation: false,
+      isUsingDemoDefault: false,
+    };
   }
 
   if (config.modoSimulacionDemo) {
-    return { visible: true, location, videoId: null, isSimulation: true };
+    const fallbackUrl =
+      typeof config.demoDefaultUrl === 'string' ? config.demoDefaultUrl : DEMO_VIDEO_DEFAULT_URL;
+    const demoVideoId = extractYouTubeVideoId(fallbackUrl);
+    return {
+      visible: true,
+      location,
+      videoId: demoVideoId,
+      isSimulation: true,
+      isUsingDemoDefault: Boolean(demoVideoId),
+    };
   }
 
-  return { visible: false, location, videoId: null, isSimulation: false };
+  return {
+    visible: false,
+    location,
+    videoId: null,
+    isSimulation: false,
+    isUsingDemoDefault: false,
+  };
 }

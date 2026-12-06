@@ -882,6 +882,7 @@ export interface VideoLocationConfig {
 export interface VideoSystemConfig {
   habilitadoGlobal: boolean;
   modoSimulacionDemo: boolean;
+  demoDefaultUrl?: string;
   ubicaciones: VideoLocationConfig[];
 }
 

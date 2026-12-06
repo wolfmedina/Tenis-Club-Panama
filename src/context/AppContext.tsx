@@ -401,6 +401,7 @@ interface AppContextValue {
   toggleVideoSimulationMode: () => void;
   toggleVideoLocation: (locationId: VideoLocationId) => void;
   updateVideoLocationUrl: (locationId: VideoLocationId, youtubeUrl: string) => void;
+  updateDemoDefaultVideoUrl: (youtubeUrl: string) => void;
   // Splash Screen Configuration
   toggleSplashEnabled: () => void;
   updateSplashFrequency: (frecuencia: SplashFrequency) => void;
@@ -487,6 +488,10 @@ function mergeWithInitial(parsed: Partial<AppState>, initial: AppState): AppStat
         typeof parsedVideo?.modoSimulacionDemo === 'boolean'
           ? parsedVideo.modoSimulacionDemo
           : defaultVideo.modoSimulacionDemo,
+      demoDefaultUrl:
+        typeof parsedVideo?.demoDefaultUrl === 'string'
+          ? parsedVideo.demoDefaultUrl
+          : defaultVideo.demoDefaultUrl,
       ubicaciones: mergedVideoLocations,
     },
     splashConfig: {
@@ -4289,6 +4294,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const updateDemoDefaultVideoUrl = useCallback((youtubeUrl: string) => {
+    setState((prev) => ({
+      ...prev,
+      videoConfig: {
+        ...prev.videoConfig,
+        demoDefaultUrl: youtubeUrl.trim(),
+      },
+    }));
+  }, []);
+
   const toggleSplashEnabled = useCallback(() => {
     setState((prev) => {
       const nextActive = !prev.splashConfig.activo;
@@ -4470,6 +4485,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toggleVideoSimulationMode,
     toggleVideoLocation,
     updateVideoLocationUrl,
+    updateDemoDefaultVideoUrl,
     toggleSplashEnabled,
     updateSplashFrequency,
     updateSplashAsset,
