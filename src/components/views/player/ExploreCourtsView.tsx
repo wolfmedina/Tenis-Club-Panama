@@ -2,10 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { Heart, MapPin, Search, Star, Sun, List, Map as MapIcon } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { HeaderBar } from '../../HeaderBar';
+import { filterValidSponsorCampaigns, SponsorAdBanner } from '../../SponsorAdBanner';
 import { CourtScene } from '../../VisualAssets';
 
 interface ExploreCourtsViewProps {
   initialQuery?: string;
+  visitKey?: string;
   onBack: () => void;
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
@@ -15,13 +17,22 @@ interface ExploreCourtsViewProps {
 
 export const ExploreCourtsView: React.FC<ExploreCourtsViewProps> = ({
   initialQuery = '',
+  visitKey,
   onBack,
   onOpenMenu,
   onOpenNotifications,
   onOpenChat,
   onSelectSede,
 }) => {
-  const { state, currentUser, toggleFavoriteSede } = useApp();
+  const {
+    state,
+    currentUser,
+    activeSede,
+    isModuleEnabled,
+    toggleFavoriteSede,
+    recordCampaignClick,
+    recordCampaignDismiss,
+  } = useApp();
   const [query, setQuery] = useState(initialQuery);
   const [provincia, setProvincia] = useState<string>('Todas');
   const [tipo, setTipo] = useState<'Todas' | 'Pública' | 'Privada'>('Todas');
@@ -290,6 +301,28 @@ export const ExploreCourtsView: React.FC<ExploreCourtsViewProps> = ({
             );
           })
         )}
+
+        {!currentUser.esMenor &&
+          isModuleEnabled('patrocinios', activeSede.id) &&
+          (() => {
+            const courtCampaigns = filterValidSponsorCampaigns(
+              state.campanasPatrocinio,
+              currentUser,
+              'Canchas'
+            );
+            if (!courtCampaigns.length) return null;
+            return (
+              <div className="pt-1">
+                <SponsorAdBanner
+                  slotId="explore_courts_banner"
+                  visitKey={`${visitKey || 'explore'}:${viewMode}`}
+                  campaigns={courtCampaigns}
+                  onSelect={(campaign) => recordCampaignClick(campaign.id)}
+                  onDismiss={(campaign) => recordCampaignDismiss(campaign.id)}
+                />
+              </div>
+            );
+          })()}
       </div>
     </div>
   );

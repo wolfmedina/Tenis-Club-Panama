@@ -18,10 +18,12 @@ import { DEMO_DATES, TIME_SLOTS } from '../../../data/seedData';
 import type { EsperaCancha, PaymentMethod, Reserva } from '../../../types/tennis';
 import { formatHour12, isSlotAvailable } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
+import { filterValidSponsorCampaigns, SponsorAdBanner } from '../../SponsorAdBanner';
 import { DemoQRCode, PlayerAvatar } from '../../VisualAssets';
 
 interface MyBookingsViewProps {
   initialReservaId?: string;
+  visitKey?: string;
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
   onOpenChat: () => void;
@@ -31,6 +33,7 @@ interface MyBookingsViewProps {
 
 export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
   initialReservaId,
+  visitKey,
   onOpenMenu,
   onOpenNotifications,
   onOpenChat,
@@ -40,12 +43,15 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
   const {
     state,
     currentUser,
+    activeSede,
     isModuleEnabled,
     cancelReservation,
     rescheduleReservation,
     confirmTemporaryReservation,
     cancelWaitlistEntry,
     claimWaitlistSlot,
+    recordCampaignClick,
+    recordCampaignDismiss,
   } = useApp();
   const [tab, setTab] = useState<'proximas' | 'anteriores' | 'canceladas'>('proximas');
   const [expandedId, setExpandedId] = useState<string | null>(initialReservaId || null);
@@ -378,6 +384,28 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
             );
           })
         )}
+
+        {!currentUser.esMenor &&
+          isModuleEnabled('patrocinios', activeSede.id) &&
+          (() => {
+            const bookingsCampaigns = filterValidSponsorCampaigns(
+              state.campanasPatrocinio,
+              currentUser,
+              'Reservas'
+            );
+            if (!bookingsCampaigns.length) return null;
+            return (
+              <div className="pt-1">
+                <SponsorAdBanner
+                  slotId="my_bookings_banner"
+                  visitKey={`${visitKey || 'reservas'}:${tab}`}
+                  campaigns={bookingsCampaigns}
+                  onSelect={(campaign) => recordCampaignClick(campaign.id)}
+                  onDismiss={(campaign) => recordCampaignDismiss(campaign.id)}
+                />
+              </div>
+            );
+          })()}
       </div>
 
       {/* Reschedule Modal */}

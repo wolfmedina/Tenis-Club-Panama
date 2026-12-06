@@ -106,6 +106,7 @@ export const AppShell: React.FC = () => {
     nonce: 0,
   });
   const [matchesModeNonce, setMatchesModeNonce] = useState(0);
+  const [navVisitNonce, setNavVisitNonce] = useState(0);
   const [bookingDetailFocus, setBookingDetailFocus] = useState<string | undefined>(undefined);
   const [convPreselectedReserva, setConvPreselectedReserva] = useState<string | null>(null);
 
@@ -153,6 +154,7 @@ export const AppShell: React.FC = () => {
       checkPremiumAccess('Mi Club (Panel Deportivo Personal)', () => {
         setPlayerTab('mi_club');
         setPlayerScreen({ type: 'tab' });
+        setNavVisitNonce((n) => n + 1);
       });
       return;
     }
@@ -161,11 +163,13 @@ export const AppShell: React.FC = () => {
         setPlayerTab('partidos');
         setPlayerScreen({ type: 'tab' });
         setMatchesModeNonce((n) => n + 1);
+        setNavVisitNonce((n) => n + 1);
       });
       return;
     }
     setPlayerTab(tab);
     setPlayerScreen({ type: 'tab' });
+    setNavVisitNonce((n) => n + 1);
   };
 
   const openMiClub = (initialTab: MiClubTab = 'resumen') => {
@@ -199,11 +203,15 @@ export const AppShell: React.FC = () => {
     if (initialTab === 'marketplace') {
       checkPremiumAccess('Marketplace entre Jugadores', () => {
         setPlayerScreen({ type: 'clubServices', initialTab: 'marketplace' });
+        setNavVisitNonce((n) => n + 1);
       });
     } else {
       setPlayerScreen({ type: 'clubServices', initialTab });
+      setNavVisitNonce((n) => n + 1);
     }
   };
+
+  const activeVisitKey = `${playerScreen.type}:${playerTab}:${navVisitNonce}`;
 
   const userNotifications = state.notificaciones.filter(
     (n) => n.usuarioId === currentUser.id || n.usuarioId === 'ALL'
@@ -378,13 +386,18 @@ export const AppShell: React.FC = () => {
                   {playerScreen.type === 'explore' && (
                     <ExploreCourtsView
                       initialQuery={playerScreen.query}
-                      onBack={() => setPlayerScreen({ type: 'tab' })}
+                      visitKey={activeVisitKey}
+                      onBack={() => {
+                        setNavVisitNonce((n) => n + 1);
+                        setPlayerScreen({ type: 'tab' });
+                      }}
                       onOpenMenu={() => setShowMenu(true)}
                       onOpenNotifications={openNotifications}
                       onOpenChat={() => setShowChatSheet(true)}
-                      onSelectSede={(sedeId, canchaId) =>
-                        setPlayerScreen({ type: 'sedeDetail', sedeId, canchaId })
-                      }
+                      onSelectSede={(sedeId, canchaId) => {
+                        setNavVisitNonce((n) => n + 1);
+                        setPlayerScreen({ type: 'sedeDetail', sedeId, canchaId });
+                      }}
                     />
                   )}
                   {playerScreen.type === 'sedeDetail' && (
@@ -480,7 +493,11 @@ export const AppShell: React.FC = () => {
                     ) : (
                       <ClubStoreServicesView
                         initialTab={playerScreen.initialTab}
-                        onBack={() => setPlayerScreen({ type: 'tab' })}
+                        visitKey={activeVisitKey}
+                        onBack={() => {
+                          setNavVisitNonce((n) => n + 1);
+                          setPlayerScreen({ type: 'tab' });
+                        }}
                         onOpenMenu={() => setShowMenu(true)}
                         onOpenNotifications={openNotifications}
                         onOpenChat={() => setShowChatSheet(true)}
@@ -521,17 +538,23 @@ export const AppShell: React.FC = () => {
                     <>
                       {playerTab === 'inicio' && (
                         <PlayerHomeView
+                          visitKey={activeVisitKey}
                           onOpenMenu={() => setShowMenu(true)}
                           onOpenNotifications={openNotifications}
                           onOpenChat={() => setShowChatSheet(true)}
                           onNavigateTab={navigatePlayerTab}
-                          onOpenExplore={(query) => setPlayerScreen({ type: 'explore', query })}
-                          onOpenSedeDetail={(sedeId, canchaId) =>
-                            setPlayerScreen({ type: 'sedeDetail', sedeId, canchaId })
-                          }
-                          onOpenClasses={() =>
-                            setPlayerScreen({ type: 'clases', initialTab: 'instructores' })
-                          }
+                          onOpenExplore={(query) => {
+                            setNavVisitNonce((n) => n + 1);
+                            setPlayerScreen({ type: 'explore', query });
+                          }}
+                          onOpenSedeDetail={(sedeId, canchaId) => {
+                            setNavVisitNonce((n) => n + 1);
+                            setPlayerScreen({ type: 'sedeDetail', sedeId, canchaId });
+                          }}
+                          onOpenClasses={() => {
+                            setNavVisitNonce((n) => n + 1);
+                            setPlayerScreen({ type: 'clases', initialTab: 'instructores' });
+                          }}
                           onOpenAcademy={openAcademy}
                           onOpenRanking={() => openMatchesSubMode('ranking')}
                           onOpenMiClub={(initialTab) => openMiClub(initialTab)}
@@ -546,10 +569,14 @@ export const AppShell: React.FC = () => {
                       {playerTab === 'reservas' && (
                         <MyBookingsView
                           initialReservaId={bookingDetailFocus}
+                          visitKey={activeVisitKey}
                           onOpenMenu={() => setShowMenu(true)}
                           onOpenNotifications={openNotifications}
                           onOpenChat={() => setShowChatSheet(true)}
-                          onExploreCourts={() => setPlayerScreen({ type: 'explore' })}
+                          onExploreCourts={() => {
+                            setNavVisitNonce((n) => n + 1);
+                            setPlayerScreen({ type: 'explore' });
+                          }}
                           onPublishOpenMatch={(resId) => {
                             setConvPreselectedReserva(resId);
                             navigatePlayerTab('comunidad');

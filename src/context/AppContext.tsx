@@ -337,6 +337,7 @@ interface AppContextValue {
   placeCafeteriaOrder: (sedeId: string, itemId: string, cantidad: number) => { ok: boolean; error?: string };
   toggleSponsorCampaign: (campId: string) => void;
   recordCampaignClick: (campId: string) => void;
+  recordCampaignDismiss: (campId: string) => void;
   // Admin / SuperAdmin Maintenance, Weather, Notifications & Module Config
   reportMaintenance: (input: {
     sedeId: string;
@@ -424,12 +425,26 @@ function mergeWithInitial(parsed: Partial<AppState>, initial: AppState): AppStat
     };
   });
 
+  const parsedCampaigns = parsed.campanasPatrocinio || [];
+  const mergedCampaigns = initial.campanasPatrocinio.map((seedCamp) => {
+    const existing = parsedCampaigns.find((c) => c.id === seedCamp.id);
+    if (!existing) return seedCamp;
+    return {
+      ...seedCamp,
+      activa: existing.activa,
+      impresiones: existing.impresiones ?? seedCamp.impresiones,
+      clics: existing.clics ?? seedCamp.clics,
+      cierres: existing.cierres ?? seedCamp.cierres ?? 0,
+    };
+  });
+
   return {
     ...initial,
     ...parsed,
     serviceFeePct: 0, // Zero platform commission enforced
     usuarios: mergedUsers,
     organizaciones: mergedOrgs,
+    campanasPatrocinio: mergedCampaigns,
   };
 }
 
@@ -3469,6 +3484,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [currentUser.esMenor, showToast]
   );
 
+  const recordCampaignDismiss = useCallback((campId: string) => {
+    setState((prev) => ({
+      ...prev,
+      campanasPatrocinio: prev.campanasPatrocinio.map((c) =>
+        c.id === campId ? { ...c, cierres: (c.cierres ?? 0) + 1 } : c
+      ),
+    }));
+  }, []);
+
   // ---------- ADMIN / SUPERADMIN / MODULE CONFIG ----------
 
   const reportMaintenance = useCallback(
@@ -4250,6 +4274,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     placeCafeteriaOrder,
     toggleSponsorCampaign,
     recordCampaignClick,
+    recordCampaignDismiss,
     reportMaintenance,
     resolveMaintenance,
     suspendByRain,

@@ -767,17 +767,41 @@ export interface ConvenioComercial {
   activo: boolean;
 }
 
+export type SponsorArtDirection =
+  | 'SPORT_PERFORMANCE'
+  | 'PREMIUM_GOLD'
+  | 'COURT_LIFESTYLE'
+  | 'SPORT_TECHNOLOGY'
+  | 'COMPETITION_NIGHT'
+  | 'MINIMAL_LUXURY';
+
+export type SponsorImageKey =
+  | 'ace_point'
+  | 'tennis_performance'
+  | 'court_style'
+  | 'sport_recovery'
+  | 'match_point'
+  | 'tennis_travel';
+
 export interface CampanaPatrocinio {
   id: string;
   marca: string;
   titulo: string;
-  ubicacion: 'Home' | 'Ranking' | 'Torneos' | 'Tienda';
+  titular?: string;
+  descripcion?: string;
+  ctaTexto?: string;
+  estilo?: SponsorArtDirection;
+  imagenKey?: SponsorImageKey;
+  imagenUrl?: string;
+  ubicacion: 'Home' | 'Canchas' | 'Reservas' | 'Ranking' | 'Torneos' | 'Tienda';
   sedeObjetivoId?: string;
   categoriaObjetivo?: RankingCategory;
   vigencia: string;
+  fechaFin?: string;
   enlaceDemo: string;
   impresiones: number;
   clics: number;
+  cierres?: number;
   activa: boolean;
   excluyeMenores: boolean;
 }

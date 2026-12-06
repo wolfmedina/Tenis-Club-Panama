@@ -14,12 +14,14 @@ import { useApp } from '../../../context/AppContext';
 import type { AnuncioMarketplace } from '../../../types/tennis';
 import { getActiveMembershipForUser } from '../../../utils/plusLogic';
 import { HeaderBar } from '../../HeaderBar';
+import { filterValidSponsorCampaigns, SponsorAdBanner } from '../../SponsorAdBanner';
 import { SubscriptionPaywallModal } from '../../SubscriptionPaywallModal';
 
 type ServicesTab = 'membresias' | 'tienda' | 'marketplace';
 
 interface ClubStoreServicesViewProps {
   initialTab?: ServicesTab;
+  visitKey?: string;
   onBack: () => void;
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
@@ -28,6 +30,7 @@ interface ClubStoreServicesViewProps {
 
 export const ClubStoreServicesView: React.FC<ClubStoreServicesViewProps> = ({
   initialTab = 'membresias',
+  visitKey,
   onBack,
   onOpenMenu,
   onOpenNotifications,
@@ -43,6 +46,7 @@ export const ClubStoreServicesView: React.FC<ClubStoreServicesViewProps> = ({
     contactMarketplaceSeller,
     reportMarketplaceAd,
     recordCampaignClick,
+    recordCampaignDismiss,
     resetSubscriptionDemo,
     showToast,
   } = useApp();
@@ -71,10 +75,10 @@ export const ClubStoreServicesView: React.FC<ClubStoreServicesViewProps> = ({
     return React.useMemo(factory, deps);
   }
 
-  const sponsorBanner = useMemoOpt(() => {
-    if (!patrociniosEnabled || currentUser.esMenor) return null;
-    return state.campanasPatrocinio.find((c) => c.activa && (!c.excluyeMenores || !currentUser.esMenor)) || null;
-  }, [patrociniosEnabled, currentUser.esMenor, state.campanasPatrocinio]);
+  const sponsorCampaigns = useMemoOpt(() => {
+    if (!patrociniosEnabled || currentUser.esMenor) return [];
+    return filterValidSponsorCampaigns(state.campanasPatrocinio, currentUser, 'Tienda');
+  }, [patrociniosEnabled, currentUser, state.campanasPatrocinio]);
 
   return (
     <div className="flex flex-col min-h-full bg-[#F4F6F9]">
@@ -118,22 +122,14 @@ export const ClubStoreServicesView: React.FC<ClubStoreServicesViewProps> = ({
       </HeaderBar>
 
       <div className="flex-1 p-4 space-y-4 pb-8">
-        {sponsorBanner && (
-          <button
-            type="button"
-            onClick={() => recordCampaignClick(sponsorBanner.id)}
-            className="w-full rounded-2xl bg-[#16223B] text-white px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
-          >
-            <div>
-              <span className="block text-[9.5px] font-bold uppercase text-[#B6E22E]">
-                Patrocinador · {sponsorBanner.marca}
-              </span>
-              <span className="text-xs font-bold">{sponsorBanner.titulo}</span>
-            </div>
-            <span className="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-[10px] font-bold">
-              Ver demo
-            </span>
-          </button>
+        {sponsorCampaigns.length > 0 && (
+          <SponsorAdBanner
+            slotId="club_store_banner"
+            visitKey={`${visitKey || 'store'}:${tab}`}
+            campaigns={sponsorCampaigns}
+            onSelect={(campaign) => recordCampaignClick(campaign.id)}
+            onDismiss={(campaign) => recordCampaignDismiss(campaign.id)}
+          />
         )}
 
         {/* TAB: MEMBRESÍAS */}

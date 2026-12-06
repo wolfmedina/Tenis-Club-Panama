@@ -21,9 +21,11 @@ import { useApp } from '../../../context/AppContext';
 import { DEMO_DATES } from '../../../data/seedData';
 import { formatHour12 } from '../../../utils/tennisLogic';
 import { HeaderBar } from '../../HeaderBar';
+import { filterValidSponsorCampaigns, SponsorAdBanner } from '../../SponsorAdBanner';
 import { CourtScene } from '../../VisualAssets';
 
 export interface PlayerHomeNavProps {
+  visitKey?: string;
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
   onOpenChat: () => void;
@@ -55,6 +57,7 @@ export interface PlayerHomeNavProps {
 }
 
 export const PlayerHomeView: React.FC<PlayerHomeNavProps> = ({
+  visitKey,
   onOpenMenu,
   onOpenNotifications,
   onOpenChat,
@@ -78,6 +81,7 @@ export const PlayerHomeView: React.FC<PlayerHomeNavProps> = ({
     joinConvocatoria,
     updateUserPreferences,
     recordCampaignClick,
+    recordCampaignDismiss,
   } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [showLocationPicker, setShowLocationPicker] = useState(false);
@@ -608,34 +612,23 @@ export const PlayerHomeView: React.FC<PlayerHomeNavProps> = ({
         {!currentUser.esMenor &&
           isModuleEnabled('patrocinios', activeSede.id) &&
           (() => {
-            const activeCampaign = state.campanasPatrocinio.find(
-              (c) => c.activa && c.ubicacion === 'Home' && (!currentUser.esMenor || c.excluyeMenores)
+            const homeCampaigns = filterValidSponsorCampaigns(
+              state.campanasPatrocinio,
+              currentUser,
+              'Home'
             );
-            if (!activeCampaign) return null;
+            if (!homeCampaigns.length) return null;
             return (
-              <div className="rounded-2xl bg-white border border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-sm">
-                <div className="min-w-0">
-                  <span className="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400">
-                    Patrocinado · {activeCampaign.marca}
-                  </span>
-                  <p className="text-xs font-bold text-[#1E2B45] truncate">
-                    {activeCampaign.titulo}
-                  </p>
-                  <p className="text-[10.5px] text-slate-500 truncate">
-                    Vigencia: {activeCampaign.vigencia}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    recordCampaignClick(activeCampaign.id);
-                    if (onOpenClubServices) onOpenClubServices('tienda');
-                  }}
-                  className="shrink-0 rounded-xl bg-[#F4F6F9] hover:bg-slate-200 px-3 py-1.5 text-[11px] font-extrabold text-[#273758] cursor-pointer"
-                >
-                  Ver más
-                </button>
-              </div>
+              <SponsorAdBanner
+                slotId="player_home_banner"
+                visitKey={visitKey}
+                campaigns={homeCampaigns}
+                onSelect={(campaign) => {
+                  recordCampaignClick(campaign.id);
+                  if (onOpenClubServices) onOpenClubServices('tienda');
+                }}
+                onDismiss={(campaign) => recordCampaignDismiss(campaign.id)}
+              />
             );
           })()}
       </div>
